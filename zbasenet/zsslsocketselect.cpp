@@ -1,0 +1,41 @@
+#ifndef ZSSLSOCKETSELECT_CPP
+#define ZSSLSOCKETSELECT_CPP
+
+#include "zsslsocketselect.h"
+
+
+ZStatus
+ZSSLSocketSelect::zread(ZDataBuffer &pBuffer)
+{
+ZStatus wSt;
+/* wait until
+ *      - a read operation signaled by select is transmitted by server process (then wakeup issued)
+ * Or another instruction have be transmitted
+ *      - an event has been queued
+
+*/
+    if (__ZNETPERFORMANCE__)
+            {
+            SSLSocketPMS.Timer.start();
+            }
+    Thread->setDormant();
+    if (__ZNETPERFORMANCE__)
+            {
+            SSLSocketPMS.Timer.end();
+            SSLSocketPMS.WaitRead +=SSLSocketPMS.Timer.getDeltaTime();
+            }
+
+// before anything, treat any event that may have been queued in ZThread
+
+    wSt= Thread->processEventQueue();
+
+    if (wSt!=ZS_SUCCESS)
+                return wSt;
+
+    return ZSSLBase::zread(pBuffer);   // then effectively read the socket
+}//ZSSLread
+
+
+
+
+#endif // ZSSLSOCKETSELECT_CPP

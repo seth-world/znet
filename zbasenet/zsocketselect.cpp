@@ -1,0 +1,45 @@
+#ifndef ZSOCKETSELECT_CPP
+#define ZSOCKETSELECT_CPP
+
+#include <znet/zbasenet/zsocketselect.h>
+#include <znet/zbasenet/zserverselect.h>
+
+//==================ZSocketSelect======================
+ZStatus
+ZSocketSelect::zread(ZDataBuffer &pBuffer)
+{
+ZStatus wSt;
+/* wait until
+ *      - a read operation signaled by select is transmitted by server process (then wakeup issued)
+ * Or another instruction have be transmitted
+ *      - an event has been queued
+
+*/
+    if (__ZNETPERFORMANCE__)
+            {
+            SocketPMS.Timer.start();
+            }
+    Thread->setDormant();
+    if (__ZNETPERFORMANCE__)
+            {
+            SocketPMS.Timer.end();
+            SocketPMS.WaitRead +=SocketPMS.Timer.getDeltaTime();
+            }
+// before anything, treat any event that may have been queued in ZThread
+
+    wSt= Thread->processEventQueue();
+
+    if (wSt!=ZS_SUCCESS)
+                return wSt;
+
+    return _Base::zread(pBuffer);   // then effectively read the socket
+}
+
+ZStatus
+ZSocketSelect::zclose()
+{
+    static_cast<ZServerSelect*>(Server)->removeFDSet(Fd);
+    return _Base::zclose();
+}
+
+#endif // ZSOCKETSELECT_CPP

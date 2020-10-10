@@ -1,0 +1,121 @@
+#ifndef ZSSLBASE_H
+#define ZSSLBASE_H
+
+#include <zconfig.h>
+
+#include <openssl/ssl.h>
+#include <openssl/err.h>
+
+#include <zbasenet/zsocket.h>
+#include <zbasenet/zsslfunctions.h>
+#include <ztoolset/uristring.h>
+
+#define _CERTFILE_DEFAULT_NAME_ "cert.pem"
+#define __PASSWORD__      "zbasesystem"
+
+extern bool SSLLibraries_initialized;
+
+//#include <zbasenet/zsslsocket.h>
+
+/**
+ * @brief The ZSSLBase class contains all data and routines for SSL support.
+ *  Socket is managed within ZSocket class family.
+ * It has to be added to a ZSocket (and derived) class.
+ */
+class ZSSLBase
+{
+public:
+    ZSSLBase();
+    ~ZSSLBase(void) {cleanup_openssl();}
+
+    void SSL_init(void);
+    void cleanup_openssl(void);
+
+    ZStatus createClientContext(void);
+    ZStatus createServerContext(void);
+
+    void printCertificate (X509 *pCertificate,FILE* pOutput=stdout) {ZSSL_printCertificate(pCertificate,pOutput); return;}
+    ZStatus getPeerCertificate (X509 *&X509_Certificate) ;
+    ZStatus printSSLServerInformation(FILE*wOutput=stdout);
+    ZStatus verifyPeerCertificate(const char* pCertificatePath,const SSLFileFormat_type pFormat=SFF_PEM);
+
+    ZStatus verifyCertPublicKey  (X509* pCertificate, const char *pCertFile, const char *pCertDir=nullptr);
+
+    ZStatus initHandShake(const int pSocketId);
+
+    ZStatus _SSLread (void *pBuf,const ssize_t pSizeToRead,ssize_t &pSizeRead);
+    ZStatus _SSLwrite (const void *pBuf, const ssize_t pSizeToWrite, ssize_t &pSizeWritten);
+
+
+    ZStatus zread (ZDataBuffer& pBuffer);
+    ZStatus zwrite (ZDataBuffer& pBuffer);
+
+    ZStatus setDefaultCertificatePath (const char *pCertname,const char*pCertPath);
+
+    void ZSSL_set_password(const char* pPassword);
+    static int ZSSL_password_callback(char *buf,int size,int rwflag,void *pPassword);
+
+
+public:
+    const SSL_METHOD *Method=nullptr;
+    SSL_CTX *Context=nullptr;   // SSL context vs SSL method
+    uriString CertPath;
+    uriString KeyPath;
+    SSL * SSLObject = nullptr; // Contains SSL transaction data
+
+
+    ZSocketPMS SSLSocketPMS;
+
+}; // class ZSSLBase
+#ifdef __COMMENT__
+// hereafter : not necessary.  Everything is managed either under ZSSLServerSocket (zlisten, zaccept) or ZSSLServerSelect objects
+class ZSSLServerBase: public ZSSLBase
+{
+public:
+    ZSSLServerBase();
+    ~ZSSLServerBase(void) {}
+    ZStatus createServerContext(void);
+    ZSSLSocketSelect* zSSLaccept (void)
+    {
+        ZSSLSocketSelect*wSSLClientSocket =
+        wSSLClientSocket->Context = this->Context;// from the SSL server context copied
+
+        wSSLClientSocket->SSLObject = SSL_new(wSSLClientSocket->Context); // from the SSL server context copied
+        if (SSL_set_fd(wSSLClientSocket->SSLObject, wSSLClientSocket->Fd )<=0)
+                {
+                ZNetException::getSSLError(_GET_FUNCTION_NAME_,
+                                       ZS_SSLACCEPT,
+                                       Severity_Error,
+                                       "Cannot initiate SSL handshaking with client (SSL_set_fd)");
+                wSSLClientSocket->zshutdown();
+                ZException.Thread_exit_abort();
+                 }
+
+        if (SSL_accept(wSSLClientSocket->SSLObject) <= 0) {
+            ZNetException::getSSLError(_GET_FUNCTION_NAME_,
+                                   ZS_SSLACCEPT,
+                                   Severity_Error,
+                                   "Cannot initiate SSL handshaking with client (SSL_accept)");
+            wSSLClientSocket->zshutdown();
+            ZException.Thread_exit_abort();
+                }
+
+    }
+
+    ZStatus SSLhandlenewconnection(void);
+};
+#endif //__COMMENT__
+/*
+ * no more necessary : ZAuthenticate is templated to get the socket type.
+ *
+class ZSSLSocketSelect;
+typedef ZStatus (*ZSSLAuth_Functor) (ZSSLSocketSelect* pSocket);
+typedef ZStatus (*ZSSLClient_Functor)(ZSSLSocketSelect*);
+
+ZStatus ZAuthenticate_baseSSL (ZSSLSocketSelect* pSocket);
+#ifdef __USE_LDAP__
+ZStatus ZAuthenticate_LDAPSSL (ZSSLSocketSelect* pSocket);
+#endif // __USE_LDAP__
+*/
+
+#endif // ZSSLBASE_H
