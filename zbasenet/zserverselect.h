@@ -3,15 +3,15 @@
 
 #include <znet/zbasenet/zsocketselect.h>
 #include <znet/zbasenet/zserversocket.h>
-#include <znet/zbasenet/zserverselectbase.h>
+#include <znet/zbasenet/zserverselectabstract.h>
 #include <zthread/zthread.h>
 
 
 
-class ZServerSelect:public ZServerSelectBase<ZSocketSelect,ZServerSocket>
+class ZServerSelect:public ZServerSelectAbstract<ZSocketSelect,ZServerSocket>
 {
 public:
-    typedef ZServerSelectBase<ZSocketSelect,ZServerSocket> _Base;
+    typedef ZServerSelectAbstract<ZSocketSelect,ZServerSocket> _Base;
 /*    ZStatus handleNewConnection();
     void manageEndedClients ();
     ZStatus zstartServer();

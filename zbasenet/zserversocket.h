@@ -7,9 +7,10 @@
 
 /**
  * @brief The ZServerSocket class
- * This socket is the main  server socket with which server reads the net and accepts connections
+ * This socket is the main  ZBASE server socket with which server reads the net and accepts connections.
+ * This object uses ZBase protocol.
  */
-class ZServerSocket : public ZSocket
+class ZServerSocket : public ZBaseSocket
 {
 public:
     typedef ZSocket _Base;

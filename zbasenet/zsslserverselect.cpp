@@ -202,12 +202,12 @@ ZSSLServerSelect::SSLserverSetup(const char *pCertFilename,
                               const char *pKeyFilename,
                               const char* pCertPath,
                               const char*pKeyPath,
-                              utfdescString &pPort,
+                              int pPort,
                               int pFamily,
                               ZAuthMethod_type pAuthType,
-                              ZServerSelectBase<ZSSLSocketSelect,ZSSLServerSocket>::ZClient_Functor pUserFunction,
+                              ZServerSelectAbstract<ZSSLSocketSelect,ZSSLServerSocket>::ZClient_Functor pUserFunction,
                                  userClientCancelRoutine pClientCancelRoutine,
-                              ZServerSelectBase<ZSSLSocketSelect,ZSSLServerSocket>::ZAuth_Functor pAuthenticate,
+                              ZServerSelectAbstract<ZSSLSocketSelect,ZSSLServerSocket>::ZAuth_Functor pAuthenticate,
                               const int pMaxConnections,
                               const int pSelectTimeout,
                               const int pReadTimeout,
@@ -216,7 +216,7 @@ ZSSLServerSelect::SSLserverSetup(const char *pCertFilename,
 ZStatus wSt;
 //    BaseServerSocket = new ZServerSocket();
 //    wSt=BaseServerSocket->serverSetup(pPort,
-    wSt= ZServerSelectBase<ZSSLSocketSelect,ZSSLServerSocket>::serverSetup(pPort,
+    wSt= ZServerSelectAbstract<ZSSLSocketSelect,ZSSLServerSocket>::serverSetup(pPort,
                                                                            pFamily,
                                                                            pAuthType,
                                                                            pUserFunction,
@@ -312,7 +312,7 @@ int         wSocketNb=0; // returned by select : number of file descriptors avai
         {
         fprintf (stdout,
                  "%s>> SSL Server will listen to new connections.\n"
-                 " SSL Port number is %s\n"
+                 " SSL Port number is %d\n"
                  "Max connections number is set to <%ld>\n"
                  "Select timeout is set to <%ld> seconds <%ld> microseconds\n"
                  "Client socket set-up:\n"
@@ -321,7 +321,7 @@ int         wSocketNb=0; // returned by select : number of file descriptors avai
                  "      write timeout is <%ld> \n"
                  "-----------------------------------------------------------\n",
                  _GET_FUNCTION_NAME_,
-                 wServer->Port.toString(),
+                 wServer->NetPort,
                  wServer->MaxConnections,
                  wServer->SelectTimeout.tv_sec,
                  wServer->SelectTimeout.tv_usec,

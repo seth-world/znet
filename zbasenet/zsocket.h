@@ -20,6 +20,13 @@
 
 #include <ztoolset/ztimer.h>
 
+#ifdef __USE_WINDOWS__
+typedef handle SOCKET SOCKET_DESCRIPTOR_TYPE;
+#define  EWOULDBLOCK WSAEWOULDBLOCK
+#else
+typedef int SOCKET_DESCRIPTOR_TYPE;
+#endif // __USE_WINDOWS__
+
 
 #ifndef ZSOCKET_CPP
 extern const char* IPV4LoopBack ;
@@ -93,22 +100,39 @@ typedef int SOCKET_DESCRIPTOR_TYPE;
 
 namespace zbs {
 
-
-
 class ZSocket
 {
 public:
-    ZSocket(void) ;
-    ~ZSocket(void) {if (Fd!=-1) zclose(); return;}
+    ZSocket() ;
+    ~ZSocket(void)
+    {
+      if (Fd!=-1)
+        zclose();
+      return;
+    }
 
     ZStatus _singleSetup(sockaddr_in6* pAddressBulk, const ssize_t pAddressLen);
 
-    ZStatus zsetup(utfdescString pNode, utfdescString &pPort, int pFamily, int pFlag, bool pNonBlocking, int pReadTimeout=-1, int pWriteTimeout=-1);
+    ZStatus zsetup(utfdescString &pNode, int pPort, int pFamily, int pFlag, bool pNonBlocking, int pReadTimeout=-1, int pWriteTimeout=-1);
 
-    ZStatus _read (void *pBuf, const ssize_t pSizeToRead, ssize_t &pSizeRead);
-    ZStatus zread(ZDataBuffer& pBuffer);
+    ZStatus zconnect();
+
+    /** @brief zread() read from socket pSizeToRead bytes and put them into pBuf.
+     * pBuf must have been allocated with pSizeToRead bytes before calling this routine.
+     * Effective number of bytes read is returned into pSizeRead.
+     */
+   ZStatus _read (void *pBuf, const ssize_t pSizeToRead, ssize_t &pSizeRead);
+
+/** @brief zread() read from socket pSizeToRead characters and sets pBuffer with result.
+ *                  if number of bytes are less than pSizeToRead, pBuffer is truncated to size read
+ */
+    ZStatus zread(ZDataBuffer& pBuffer,size_t pSizeToRead);
+
+    ZStatus zread(utf8String& pBuffer,size_t pSizeToRead);
+
     ZStatus _write (const void *pBuf, const ssize_t pSizeToWrite, ssize_t &pSizeWritten);
-    ZStatus zwrite(ZDataBuffer& pBuffer);
+    ZStatus zwrite (const ZDataBuffer& pBuffer, ssize_t &pSizeWritten);
+    ZStatus zwrite (const utf8String& pBuffer, ssize_t &pSizeWritten);
 
     ZStatus zclose(void);
     ZStatus zshutdown(void);
@@ -119,6 +143,11 @@ public:
     ssize_t _getAddressLen(void) {return AddressLen;}
     void registerBrokenPipe(__sighandler_t CatchBrokenPipe);
 
+/* real values while requested values are store within HostName and Port */
+    utfdescString getEffectiveHostName();
+    utfdescString getEffectiveIPAddress();
+    int getEffectivePort();
+    utfdescString getEffectiveServiceName();
 
     ZStatus setNonBlocking(bool pOption);
 
@@ -129,7 +158,8 @@ public:
 
 public:
      SOCKET_DESCRIPTOR_TYPE  Fd=-1;
-    in_port_t               Port=-1;
+    in_port_t               NetPort=-1;
+
 //    ZHostAddressType    HostAddressType=ZHAT_Nothing ;
     int                 Family=-1;
     in_addr_t           NetAddress;
@@ -141,6 +171,10 @@ public:
     struct sockaddr *SockAddr = (struct sockaddr*)&AddressBulk;
 
     ZSocketPMS SocketPMS;
+
+    int                     Port;     /* requested port */
+    utfdescString           HostName; /* requested host name */
+//    ZSocketMetaType SocketType=ZSMT_Other; /* protocol for socket : ZBase, smtp, none */
 
 };// ZSocket
 

@@ -56,7 +56,7 @@ utfdescString wMsg;
         wException->Complement="<no BIO error>";
         }
     if (wException->Error==0x1408A0C1)
-                wException->Complement.add_Char("\n Probably a problem with certificate files or private key files");
+                wException->Complement.add((const utf8_t*)"\n Probably a problem with certificate files or private key files");
 /*#if __USE_ZTHREAD__
      _Mtx->unlock();
 #endif*/

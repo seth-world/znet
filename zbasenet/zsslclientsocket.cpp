@@ -4,9 +4,11 @@
 #include <zbasenet/zsslclientsocket.h>
 #include <zbasenet/znetexception.h>
 
+ZSSLClientSocket::ZSSLClientSocket(){}
+
 ZStatus
 ZSSLClientSocket::SSLclientSetup(utfdescString &pAddress,
-                                 utfdescString &pPort,
+                                 int pPort,
                                  int pFamily,
                                  bool pNonBlocking,
                                  const long pReadTimeout,
@@ -24,7 +26,7 @@ ZSSLClientSocket::SSLclientSetup(utfdescString &pAddress,
 
 
 
-    wSt=ZSSLBase::createClientContext();
+    wSt=ZSSLAbstract::createClientContext();
 /*    if (wSt!=ZS_SUCCESS)
                     return wSt;*/
     return wSt;
@@ -35,7 +37,7 @@ ZSSLClientSocket::SSLclientSetup(utfdescString &pAddress,
 //------------_Authentication section---------------------
 
 /**
- * @brief ZClientSocket::clientConnect network connect over the client socket.
+ * @brief ZClientSocket::clientConnect network connect over the client socket using ZBase protocol
  * Send credentials for base Authentication.
  * Protocol :
  *
@@ -52,11 +54,14 @@ ZSSLClientSocket::SSLclientSetup(utfdescString &pAddress,
  * @return
  */
 ZStatus
-ZSSLClientSocket::SSLclientConnect(ZDataBuffer &pUsername, ZDataBuffer &pPassword,const char*pPeerCertificate,const SSLFileFormat_type pFormat)
+ZSSLClientSocket::SSLclientConnect(const ZDataBuffer &pUsername,
+    const ZDataBuffer &pPassword,
+    const char*pPeerCertificate,
+    const SSLFileFormat_type pFormat)
 {
 ZStatus wSt;
-ZNetException* wNetException;
 ZDataBuffer wReturn;
+ssize_t wSizeWritten;
     if (connect(Fd, (struct sockaddr *)_Base::AddressIPV6, AddressLen) < 0) // either IPV4 or IPV6, points to the same data buffer
             {
             ZException.getErrno(-1,
@@ -66,55 +71,120 @@ ZDataBuffer wReturn;
                            "Error while connecting server");
 
             wSt= ZS_SOCKCONNECT;
-            goto SSLclientConnectError;
+            zshutdown();
+            return wSt;
             }
 
 //----------SSL handshaking initiation---------------------------
 
 
-    wSt= initHandShake(Fd);
+    wSt= initClientHandShake(Fd);
     if (wSt!=ZS_SUCCESS)
-                 goto SSLclientConnectError;
-
+      {
+      zshutdown();
+      return wSt;
+      }
 
     if (__ZNETVERBOSE__)
             printSSLServerInformation();
 
     if (__ZNETVERBOSE__)
             fprintf (stdout,"%s>> Requesting client authentication\n",_GET_FUNCTION_NAME_);
-    wSt=zwrite(pUsername);
+    wSt=zwrite(pUsername,wSizeWritten);
     if (wSt!=ZS_SUCCESS)
-                 goto SSLclientConnectError;
-
-    wSt=zwrite(pPassword);
+      {
+      zshutdown();
+      return wSt;
+      }
+    wSt=zwrite(pPassword,wSizeWritten);
     if (wSt!=ZS_SUCCESS)
-                goto SSLclientConnectError;
+      {
+      zshutdown();
+      return wSt;
+      }
 
-    if (__ZNETVERBOSE__)
-            fprintf(stdout,"%s>> reading authentication result from SSL server\n",_GET_FUNCTION_NAME_);
-    wSt=zread(wReturn);
-    if (wSt!=ZS_SUCCESS)
-                    goto SSLclientConnectError;
-    wNetException = (ZNetException*)wReturn.Data;
-    wSt=wNetException->Status;
-    if (wSt!=ZS_SUCCESS)
-            {
-            if (__ZNETVERBOSE__)
-                    fprintf(stdout,"%s>> Authentication from SSL server failed\n",_GET_FUNCTION_NAME_);
-            wNetException->setZException(_GET_FUNCTION_NAME_);
-//            ZException.setFromZNetException(_GET_FUNCTION_NAME_,wNetException);
+  return ZS_SUCCESS;
 
-            goto SSLclientConnectError;
-            }
+}// SSLclientConnect
 
-    if (__ZNETVERBOSE__)
-    {
-            fprintf (stdout,"%s>> Client authentication from SSL server is sucessfull\n",_GET_FUNCTION_NAME_);
-    }
-    return wSt;
-SSLclientConnectError:
+ZStatus
+ZBaseSSLClientSocket::SSLclientConnect(const ZDataBuffer &pUsername,
+    const ZDataBuffer &pPassword,
+    const char*pPeerCertificate,
+    const SSLFileFormat_type pFormat)
+{
+  ZStatus wSt;
+  ZNetException* wNetException;
+  ZDataBuffer wReturn;
+  if (connect(Fd, (struct sockaddr *)_Base::AddressIPV6, AddressLen) < 0) // either IPV4 or IPV6, points to the same data buffer
+  {
+    ZException.getErrno(-1,
+        _GET_FUNCTION_NAME_,
+        ZS_SOCKCONNECT,
+        Severity_Error,
+        "Error while connecting server");
+
+    wSt= ZS_SOCKCONNECT;
     zshutdown();
     return wSt;
+  }
+
+  //----------SSL handshaking initiation---------------------------
+
+
+  wSt= initClientHandShake(Fd);
+  if (wSt!=ZS_SUCCESS)
+  {
+    zshutdown();
+    return wSt;
+  }
+
+  if (__ZNETVERBOSE__)
+    printSSLServerInformation();
+
+  if (__ZNETVERBOSE__)
+    fprintf (stdout,"%s>> Requesting client authentication\n",_GET_FUNCTION_NAME_);
+  wSt=zbasewrite(pUsername);
+  if (wSt!=ZS_SUCCESS)
+  {
+    zshutdown();
+    return wSt;
+  }
+  wSt=zbasewrite(pPassword);
+  if (wSt!=ZS_SUCCESS)
+  {
+    zshutdown();
+    return wSt;
+  }
+
+  /* hereafter : specific to ZBase handshake protocol */
+
+  if (__ZNETVERBOSE__)
+    fprintf(stdout,"%s>> reading authentication result from SSL server\n",_GET_FUNCTION_NAME_);
+  wSt=zbaseread(wReturn);
+  if (wSt!=ZS_SUCCESS)
+  {
+    zshutdown();
+    return wSt;
+  }
+  wNetException = (ZNetException*)wReturn.Data;
+  wSt=wNetException->Status;
+  if (wSt!=ZS_SUCCESS)
+  {
+    if (__ZNETVERBOSE__)
+      fprintf(stdout,"%s>> Authentication from SSL server failed\n",_GET_FUNCTION_NAME_);
+    wNetException->setZException(_GET_FUNCTION_NAME_);
+    //            ZException.setFromZNetException(_GET_FUNCTION_NAME_,wNetException);
+    zshutdown();
+    return wSt;
+  }
+
+  if (__ZNETVERBOSE__)
+  {
+    fprintf (stdout,"%s>> Client authentication from SSL server is sucessfull\n",_GET_FUNCTION_NAME_);
+  }
+  return wSt;
+
 }// SSLclientConnect
 
 

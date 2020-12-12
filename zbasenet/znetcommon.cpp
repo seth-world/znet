@@ -1,6 +1,8 @@
 #ifndef ZNETCOMMON_CPP
 #define ZNETCOMMON_CPP
 
+#include <zbasenet/znetcommon.h>
+
 #include <ztoolset/zerror.h>
 #include <ztoolset/zexceptionmin.h>
 #include <errno.h>

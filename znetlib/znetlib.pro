@@ -3,7 +3,7 @@ greaterThan(QT_MAJOR_VERSION, 4): QT += widgets
 
 TEMPLATE += lib
 CONFIG += c++17 shared dll
-TARGET = znet
+TARGET = libznet.so
 DEFINES += ZNET_LIBRARY
 
 # mandatory : define home directory, where Development directory can be found
@@ -13,6 +13,7 @@ unix: HOME = /home/gerard
 # pre-processor symbols to position here
 DEFINES += __USE_NET__
 DEFINES += __USE_SSL__
+DEFINES += __ZNETVERBOSE__
 
 #------------Private to zbase libraries build and install-----------
 #
@@ -41,7 +42,7 @@ include ($$TOOLSET_ROOT/common/zbasecommon.pri)
 
 #QMAKE_CXXFLAGS+= -std=c++17 -Wall -fno-implicit-templates -pthread
 QMAKE_CXXFLAGS += -std=c++17 -Wall  -pthread -fPIC # -fpic for shared libraries
-
+QMAKE_CXXFLAGS += -DPURIFY
 #if not using ldap-lssl
 QMAKE_LFLAGS +=  -shared -lpthread
 #if using ldap AND dynamic linkage
@@ -95,6 +96,7 @@ unix:LIBS +=  -lxml2
 #LIBS+= -Wl,-Bdynamic -L/usr/lib/x86_64-linux-gnu -licuuc -licudata -licui18n -licuio -licutu -licutest
 LIBS+= -licuuc -licudata -licui18n -licuio -licutu -licutest
 
+
 #LIBS += /usr/lib/libicuuc.so
 #LIBS += /usr/lib/libicui18n.so
 #LIBS += /usr/lib/libicuio.so
@@ -105,13 +107,12 @@ LIBS+= -licuuc -licudata -licui18n -licuio -licutu -licutest
 #LIBS += /usr/lib/x86_64-linux-gnu/libssl.a
 #LIBS += /usr/lib/x86_64-linux-gnu/libcrypto.a
 
+
+LIBS += -L$${LIBRARY_REPOSITORY}  -lzbase
+
 #for ssl and crypto dynamic
 LIBS += -lssl
 LIBS += -lcrypto -lcrypt
-
-
-LIBS += -L$$LIBRARY_REPOSITORY  -lzbase
-
 
 #------------end static linkage ------------------
 
@@ -159,23 +160,25 @@ INCLUDEPATH +=  /usr/include/libxml2
 
 
 HEADERS += $$TOOLSET_ROOT/zconfig_general.h \
-    $$TOOLSET_NET/zconfig_network.h \
-    $$TOOLSET_NET/zbasenet/znetexception.h \
-    $$TOOLSET_NET/zrpc/zrpc.h \
+    ../zconfig_network.h \
+    ../zbasenet/znetcommon.h \
+    ../zbasenet/znetexception.h \
+    ../zmail/zsmtp.h \
+    ../zrpc/zrpc.h \
 #    $$TOOLSET_NET/zbasenet/zserver.h \
-    $$TOOLSET_NET/zbasenet/zsocket.h \
-    $$TOOLSET_NET/zbasenet/znetcommon.h \
+    ../zbasenet/zsocket.h \
 #    $$TOOLSET_NET/zbasenet/zsslntsocket.h \
-    $$TOOLSET_NET/zbasenet/zsslbase.h \
-    $$TOOLSET_NET/zbasenet/zsslclientsocket.h \
+    ../zbasenet/zsslclientsocket.h \
+    ../zbasenet/zbasesocket.h \
     ../zbasenet/zclientsocket.h \
     ../zbasenet/znetauthenticate.h \
     ../zbasenet/znetpms.h \
     ../zbasenet/zserver.h \
     ../zbasenet/zserverselect.h \
-    ../zbasenet/zserverselectbase.h \
+    ../zbasenet/zserverselectabstract.h \
     ../zbasenet/zserversocket.h \
     ../zbasenet/zsocketselect.h \
+    ../zbasenet/zsslabstract.h \
     ../zbasenet/zsslexception.h \
     ../zbasenet/zsslfunctions.h \
     ../zbasenet/zsslserverselect.h \
@@ -186,15 +189,16 @@ HEADERS += $$TOOLSET_ROOT/zconfig_general.h \
 
 
 
-SOURCES +=    $$TOOLSET_NET/zrpc/zrpc.cpp \
+SOURCES +=    ../zrpc/zrpc.cpp \
 #    $$TOOLSET_NET/zbasenet/zserver.cpp \
-    $$TOOLSET_NET/zbasenet/zsocket.cpp \
-    $$TOOLSET_NET/zbasenet/znetcommon.cpp \
-    $$TOOLSET_NET/zbasenet/zsslfunctions.cpp \
-    $$TOOLSET_NET/zbasenet/zclientsocket.cpp \
-    $$TOOLSET_NET/zbasenet/zsslbase.cpp \
-    $$TOOLSET_NET/zbasenet/zsslclientsocket.cpp \
-    $$TOOLSET_NET/zbasenet/znetexception.cpp \
+    ../zbasenet/zsocket.cpp \
+    ../zbasenet/znetcommon.cpp \
+    ../zbasenet/zsslabstract.cpp \
+    ../zbasenet/zsslfunctions.cpp \
+    ../zbasenet/zclientsocket.cpp \
+    ../zbasenet/zsslclientsocket.cpp \
+    ../zbasenet/znetexception.cpp \
+    ../zbasenet/zbasesocket.cpp \
     ../zbasenet/znetauthenticate.cpp \
     ../zbasenet/znetpms.cpp \
     ../zbasenet/zserver.cpp \
@@ -206,7 +210,8 @@ SOURCES +=    $$TOOLSET_NET/zrpc/zrpc.cpp \
     ../zbasenet/zsslserverselect.cpp \
     ../zbasenet/zsslserversocket.cpp \
     ../zbasenet/zsslsocketselect.cpp \
-    ../zmail/zmailcommon.cpp
+    ../zmail/zmailcommon.cpp \
+    ../zmail/zsmtp.cpp
 
 #SUBDIRS += \
 #    ../zbaselib_test/zbselib_test.pro

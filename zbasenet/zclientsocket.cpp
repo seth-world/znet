@@ -5,6 +5,8 @@
 #include <zbasenet/zsocket.h>
 #include <zbasenet/zclientsocket.h>
 
+ZClientSocket::ZClientSocket(){}
+
 /**
  * @brief ZClientSocket::clientSetup
  * @param[in] pAddress a utfdescString containing the internet address either IPV6 or IPV4
@@ -17,14 +19,13 @@
  */
 ZStatus
 ZClientSocket::clientSetup(utfdescString &pAddress,
-                           utfdescString &pPort,
+                           int pPort,
                            int pFamily,
                            bool       pNonBlocking,
                            const long pReadTimeout,
                            const long pWriteTimeout
                            )
 {
-ZStatus wSt;
 
     return zsetup(pAddress,    // host name or ip address
                   pPort,       // service or port number
@@ -32,111 +33,8 @@ ZStatus wSt;
                   0,           // no special flag
                   pNonBlocking,
                   pReadTimeout,
-                  pWriteTimeout);    // leave socket to blocking
+                  pWriteTimeout);
 
-#ifdef __COMMENT__
-    if ((wSt=zsetup(pAddress,    // host name or ip address
-                    pPort,       // service or port number
-                    pFamily,     // AF_INET or AF_INET6
-                    0,           // no special flag
-                    pNonBlocking,
-                    pReadTimeout,
-                    pWriteTimeout))    // leave socket to blocking
-                    !=ZS_SUCCESS)
-                            return wSt;
-
-    Family = pFamily;
-//    HostAddressType = pZHAT;
-    Port = htons((in_port_t)pPort.toLong());
-
-    AddressLen = sizeof(sockaddr_in);
-    if (Family==AF_INET6)
-            {
-            AddressLen = sizeof(sockaddr_in6);
-            }
-
-
-    if ((wSt=zsetup(pAddress,pPort,pFamily,0,0))!=ZS_SUCCESS)
-                                                        return wSt;
-
-    memset(&wAddrInfo_param,0,sizeof(wAddrInfo_param));
-    wAddrInfo_param.ai_family=Family;
-    wAddrInfo_param.ai_socktype = SOCK_STREAM ;
-    wAddrInfo_param.ai_flags = AI_CANONNAME;     // get the cannonical name
-
-    wRet=getaddrinfo(pAddress.toString(),pPort.toString(),&wAddrInfo_param,&wAddrinfo_chain);
-    if (wRet!=0)
-        {
-        ZException.getAddrinfo(wRet,
-                               _GET_FUNCTION_NAME_,
-                               ZS_SOCKADDRESS,
-                               Severity_Error,
-                               "Invalid given address <%s>> and/or service <%s>",
-                               pAddress.toString(),
-                               pPort.toString());
-        return ZS_SOCKADDRESS;
-        }
-
-    if (__ZNETVERBOSE__)
-        {
-        fprintf (stdout,
-                 "%s>> Got address <%s>> service/port <%s>> Host cannonical name is <%s>\n", _GET_FUNCTION_NAME_,
-                 pAddress.toString(),
-                 pPort.toString(),
-                 wAddrinfo_chain->ai_canonname);
-        }
-
-
-    wSt= _Base::_setup((sockaddr_in6*)wAddrinfo_chain->ai_addr,(const ssize_t)wAddrinfo_chain->ai_addrlen);
-
-    cleanAddrinfo_chain (wAddrinfo_chain);
-
-// ---------setting timeout value--------------------
-/*struct timeval timeout;
-    timeout.tv_usec = 0;
-
-    if (pReadTimeout>0)
-    {
-    timeout.tv_sec = pReadTimeout;
-
-
-    if (setsockopt (Fd, SOL_SOCKET, SO_RCVTIMEO, (char *)&timeout,
-                sizeof(timeout)) < 0)
-        {
-        ZException.getErrno( -1,
-                             _GET_FUNCTION_NAME_,
-                             ZS_SOCKSETUP,
-                             Severity_Severe,
-                             " Cannot set receive timeout option for client socket (SO_RCVTIMEO)");
-        if (__ZNETVERBOSE__)
-                fprintf(stderr,"%s>> Cannot set receive timeout option for client socket (SO_RCVTIMEO)\n",_GET_FUNCTION_NAME_);
-        return ZS_SOCKSETUP;
-        }
-    }// if (pReadTimeout>0)
-
-    if (pWriteTimeout>0)
-    {
-    timeout.tv_sec = pWriteTimeout;
-
-    if (setsockopt (Fd, SOL_SOCKET, SO_SNDTIMEO, (char *)&timeout,
-                sizeof(timeout)) < 0)
-        {
-        ZException.getErrno( -1,
-                             _GET_FUNCTION_NAME_,
-                             ZS_SOCKSETUP,
-                             Severity_Severe,
-                              " Cannot set send timeout option for client socket (SO_SNDTIMEO)");
-        if (__ZNETVERBOSE__)
-                fprintf(stderr,"%s>> Cannot set send timeout option for client socket (SO_SNDTIMEO)\n",_GET_FUNCTION_NAME_);
-        return ZS_SOCKSETUP;
-        }
-    }// if (pWriteTimeout>0)
-
-    if (__ZNETVERBOSE__)
-            fprintf(stdout,"%s>> Client socket options set\n",_GET_FUNCTION_NAME_);
-
-    return wSt;*/
-#endif //__COMMENT__
 
 }//clientSetup
 
@@ -144,7 +42,7 @@ ZStatus wSt;
 
 
 /**
- * @brief ZClientSocket::clientConnect network connect over the client socket.
+ * @brief ZClientSocket::clientConnect network connect over the client socket according ZBase protocol
  * Send credentials for base Authentication.
  * Protocol :
  *
@@ -156,12 +54,14 @@ ZStatus wSt;
  * @return
  */
 ZStatus
-ZClientSocket::clientConnect(ZDataBuffer &pUsername, ZDataBuffer &pPassword)
+ZClientSocket::clientConnect(utf8String &pUsername, utf8String &pPassword)
 {
 ZStatus wSt;
 ZNetException* wNetException;
 ZDataBuffer wReturn;
-    if (connect(Fd, (struct sockaddr *)_Base::AddressIPV6, AddressLen) < 0) // either IPV4 or IPV6, points to the same data buffer
+ssize_t wSizeWritten;
+const ssize_t wSizeToRead=1024;
+ /*   if (connect(Fd, (struct sockaddr *)_Base::AddressIPV6, AddressLen) < 0) // either IPV4 or IPV6, points to the same data buffer
             {
             ZException.getErrno(-1,
                            _GET_FUNCTION_NAME_,
@@ -173,18 +73,24 @@ ZDataBuffer wReturn;
 
             wSt= ZS_SOCKCONNECT;
             goto clientConnectError;
-            }
+            }*/
+    if ((wSt=zconnect())!=ZS_SUCCESS)
+      {
+      zshutdown();
+      return wSt;
+      }
+
     if (__ZNETVERBOSE__)
             fprintf (stdout,"%s>> Requesting client authentication\n",_GET_FUNCTION_NAME_);
-    wSt=zwrite(pUsername);
+    wSt=zwrite(pUsername,wSizeWritten);
     if (wSt!=ZS_SUCCESS)
                  goto clientConnectError;
-    wSt=zwrite(pPassword);
+    wSt=zwrite(pPassword,wSizeWritten);
     if (wSt!=ZS_SUCCESS)
                 goto clientConnectError;
     if (__ZNETVERBOSE__)
             fprintf(stdout,"%s>> reading authentication result from server\n",_GET_FUNCTION_NAME_);
-    wSt=zread(wReturn);
+    wSt=zread(wReturn,wSizeToRead);
     if (wSt!=ZS_SUCCESS)
                     goto clientConnectError;
 
@@ -205,7 +111,7 @@ ZDataBuffer wReturn;
             }
     return wSt;
 clientConnectError:
-    zclose();
+    zshutdown();
     return wSt;
 }// clientConnect
 
@@ -218,9 +124,11 @@ clientConnectError:
  * @return
  */
 ZStatus
-ZClientSocket::clientConnectLDAP(ZDataBuffer &pDomain,ZDataBuffer &pUsername, ZDataBuffer &pPassword)
+ZClientSocket::clientConnectLDAP(utf8String &pDomain,utf8String &pUsername, utf8String &pPassword)
 {
 ZStatus wSt;
+ssize_t wSizeWritten;
+
     if (connect(Fd, (struct sockaddr *)_Base::AddressIPV6, AddressLen) < 0) // either IPV4 or IPV6, points to the same data buffer
             {
             ZException.getErrno(-1,
@@ -234,13 +142,13 @@ ZStatus wSt;
     if (__ZNETVERBOSE__)
             fprintf (stdout,"%s>> Requesting LDAP client authentication\n",_GET_FUNCTION_NAME_);
 
-    wSt=zwrite(pDomain);
+    wSt=zwrite(pDomain,wSizeWritten);
     if (wSt!=ZS_SUCCESS)
             goto clientConnectLDAPError;
-    wSt=zwrite(pUsername);
+    wSt=zwrite(pUsername,wSizeWritten);
     if (wSt!=ZS_SUCCESS)
             goto clientConnectLDAPError;
-    wSt=zwrite(pPassword);
+    wSt=zwrite(pPassword,wSizeWritten);
     if (wSt!=ZS_SUCCESS)
             goto clientConnectLDAPError;
 

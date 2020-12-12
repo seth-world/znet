@@ -5,8 +5,10 @@
 #include <znet/zbasenet/zserverselect.h>
 
 //==================ZSocketSelect======================
+ZSocketSelect::ZSocketSelect() {}
+
 ZStatus
-ZSocketSelect::zread(ZDataBuffer &pBuffer)
+ZSocketSelect::_read(ZDataBuffer &pBuffer)
 {
 ZStatus wSt;
 /* wait until

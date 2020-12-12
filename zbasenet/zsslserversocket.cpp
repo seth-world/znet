@@ -12,23 +12,23 @@ ZSSLServerSocket::zaccept(void)
     if (wSSLClientSocket==nullptr)
                          return nullptr;
 
-    wSSLClientSocket->Context = ZSSLBase::Context; // points context to SSL server context
+    wSSLClientSocket->Context = ZSSLAbstract::Context; // points context to SSL server context
 
     // Initiate SSL handshaking
 
-        wSSLClientSocket->SSLObject = SSL_new(wSSLClientSocket->Context); // from the SSL server context copied
-        if (SSL_set_fd(wSSLClientSocket->SSLObject, wSSLClientSocket->Fd )<=0)
-                {
-                getSSLError(_GET_FUNCTION_NAME_,
-                                       ZS_SSLACCEPT,
-                                       Severity_Error,
-                                       "Cannot initiate SSL handshaking with client (SSL_set_fd)");
-                wSSLClientSocket->zshutdown();
-                if (ZVerbose)
-                        ZException.printLastUserMessage();
-                return nullptr;
+      wSSLClientSocket->SSLObject = SSL_new(wSSLClientSocket->Context); // from the SSL server context copied
+      if (SSL_set_fd(wSSLClientSocket->SSLObject, wSSLClientSocket->Fd )<=0)
+              {
+              getSSLError(_GET_FUNCTION_NAME_,
+                                     ZS_SSLACCEPT,
+                                     Severity_Error,
+                                     "Cannot initiate SSL handshaking with client (SSL_set_fd)");
+              wSSLClientSocket->zshutdown();
+              if (ZVerbose)
+                      ZException.printLastUserMessage();
+              return nullptr;
 //                ZException.Thread_exit_abort();
-                 }
+               }
 
         if (SSL_accept(wSSLClientSocket->SSLObject) <= 0) {
             getSSLError(_GET_FUNCTION_NAME_,

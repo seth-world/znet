@@ -66,7 +66,7 @@ public:
  *
  */
 template <class _ClientSocketType,class _ServerSocketType>
-class ZServerSelectBase : public _ServerSocketType
+class ZServerSelectAbstract : public _ServerSocketType
 {
 public:
     typedef _ServerSocketType _Base;
@@ -74,10 +74,10 @@ public:
     typedef ZStatus (*ZAuth_Functor) (_ClientSocketType*,utfdescString* );
     typedef ZStatus (*ZClient_Functor)(_ClientSocketType*);
 
-    ZServerSelectBase(void):_ServerSocketType() {}
-    ~ZServerSelectBase(void) {if (ServerThread) delete ServerThread;}
+    ZServerSelectAbstract(void):_ServerSocketType() {}
+    ~ZServerSelectAbstract(void) {if (ServerThread) delete ServerThread;}
 
-    ZStatus serverSetup(utfdescString &pPort,                                  // port (ascii format) to listen on
+    ZStatus serverSetup(int pPort,                                          // port (ascii format) to listen on
                         int pFamily,                                        // socket family : INET or INET_6
                         ZAuthMethod_type pAuthType,                         // if given pAuthenticate must be nullptr
                         ZClient_Functor pUserFunction,                      // mandatory
@@ -100,7 +100,7 @@ public:
     ZStatus zlisten(long pMaxConnections) {return _Base::zlisten(pMaxConnections);}
 
 
-    static ZStatus runCore(ZServerSelectBase<_ClientSocketType,_ServerSocketType>* wServer);
+    static ZStatus runCore(ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>* wServer);
     static ZStatus runServerThread(ZArgList *pArglist);
     ZStatus run_mainProcess(void);
     static ZStatus runClientThread(ZArgList *pArgList);
@@ -223,7 +223,7 @@ public:
     }// createFDSet
 
     ZThread*    ServerThread=nullptr;
-    utfdescString  Port;
+    int         Port;
 
     ZServerPMS ServerPMS;
     ZThreadState_type  ServerState=ZTHS_Active;
@@ -274,8 +274,8 @@ static ZArray<ZThread*>             EndedThreads;
  */
 template<class _ClientSocketType,class _ServerSocketType>
 ZStatus
-ZServerSelectBase<_ClientSocketType,_ServerSocketType>::serverSetup
-                                            (utfdescString&      pPort,
+ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>::serverSetup
+                                            (int             pPort,
                                             int              pFamily,
                                             ZAuthMethod_type pAuthType,
                                             ZClient_Functor  pUserFunction,
@@ -290,7 +290,7 @@ ZServerSelectBase<_ClientSocketType,_ServerSocketType>::serverSetup
 ZStatus wSt;
 int wRet=0;
 
-    Port=pPort.toString();
+    Port=pPort;
     Authenticate=pAuthenticate;
     NonBlocking = pNonBlocking;
     MaxConnections = pMaxConnections;
@@ -318,7 +318,8 @@ int wRet=0;
     Family = pFamily;
     Port = htons((in_port_t)pPort.toLong());
 */
-    wSt=_ServerSocketType::zsetup(utfdescString((const utf8_t*)""), // setup socket for current host : must be an empty utfdescString for current host (loopback)
+    utfdescString wHost="";
+    wSt=_ServerSocketType::zsetup(wHost, // setup socket for current host : must be an empty utfdescString for current host (loopback)
            pPort,       // for pPort
            pFamily,     // with pFamily (AF_INET or AF_INET6 or AF_UNSPEC
            AI_PASSIVE,  // flag is : accept any incoming connection for bind purpose
@@ -373,7 +374,7 @@ int wRet=0;
 
 template<class _ClientSocketType,class _ServerSocketType>
 ZStatus
-ZServerSelectBase<_ClientSocketType,_ServerSocketType>::zstartServer(void)
+ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>::zstartServer(void)
 {
 
     fprintf (stdout,"%s>> Creating server thread\n",_GET_FUNCTION_NAME_);
@@ -391,12 +392,12 @@ ZServerSelectBase<_ClientSocketType,_ServerSocketType>::zstartServer(void)
  */
 template<class _ClientSocketType,class _ServerSocketType>
 ZStatus
-ZServerSelectBase<_ClientSocketType,_ServerSocketType>::runServerThread(ZArgList*pArglist)
+ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>::runServerThread(ZArgList*pArglist)
 {
 
 
-ZServerSelectBase<_ClientSocketType,_ServerSocketType>* wServer =
-        static_cast<ZServerSelectBase<_ClientSocketType,_ServerSocketType>*>(pArglist->Tab[0]);
+ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>* wServer =
+        static_cast<ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>*>(pArglist->Tab[0]);
 ZStatus wSt=runCore (wServer);
     return wSt;
 }// runServerThread
@@ -408,7 +409,7 @@ ZStatus wSt=runCore (wServer);
  */
 template<class _ClientSocketType,class _ServerSocketType>
 ZStatus
-ZServerSelectBase<_ClientSocketType,_ServerSocketType>::runCore(ZServerSelectBase<_ClientSocketType,_ServerSocketType>*wServer)
+ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>::runCore(ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>*wServer)
 {
 ZStatus     wSt;
 timeval     wSelectTimeout;
@@ -421,7 +422,7 @@ int         wSocketNb=0; // returned by select : number of file descriptors avai
         {
         fprintf (stdout,
                  "%s>> Server will listen to new connections.\n"
-                 " Port number is %s\n"
+                 " Port number is %d\n"
                  "Max connections number is set to <%ld>\n"
                  "Select timeout is set to <%ld> seconds <%ld> microseconds\n"
                  "Client socket set-up:\n"
@@ -430,7 +431,7 @@ int         wSocketNb=0; // returned by select : number of file descriptors avai
                  "      write timeout is <%ld> \n"
                  "-----------------------------------------------------------\n",
                  _GET_FUNCTION_NAME_,
-                 wServer->Port.toString(),
+                 wServer->Port,
                  wServer->MaxConnections,
                  wServer->SelectTimeout.tv_sec,
                  wServer->SelectTimeout.tv_usec,
@@ -560,7 +561,7 @@ int         wSocketNb=0; // returned by select : number of file descriptors avai
 
 template<class _ClientSocketType,class _ServerSocketType>
 ZStatus
-ZServerSelectBase<_ClientSocketType,_ServerSocketType>::run_mainProcess(void)
+ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>::run_mainProcess(void)
 {
     return runCore(this);
 }
@@ -587,7 +588,7 @@ ZServerSelectBase<_ClientSocketType,_ServerSocketType>::run_mainProcess(void)
 
 template<class _ClientSocketType,class _ServerSocketType>
 ZStatus
-ZServerSelectBase<_ClientSocketType,_ServerSocketType>::runClientThread(ZArgList *pArgList)
+ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>::runClientThread(ZArgList *pArgList)
 {
 ZStatus wSt;
 utfdescString wAuthObject;
@@ -715,7 +716,7 @@ utfdescString wAuthObject;
 
 template<class _ClientSocketType,class _ServerSocketType>
 ZStatus
-ZServerSelectBase<_ClientSocketType,_ServerSocketType>::zserverClose(void)
+ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>::zserverClose(void)
 {
     stopAllClients();
     return _ServerSocketType::zclose();
@@ -724,7 +725,7 @@ ZServerSelectBase<_ClientSocketType,_ServerSocketType>::zserverClose(void)
 
 template<class _ClientSocketType,class _ServerSocketType>
 ZStatus
-ZServerSelectBase<_ClientSocketType,_ServerSocketType>::clearOneClientData(const ZThread_Id &pId)
+ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>::clearOneClientData(const ZThread_Id &pId)
 {
     ClientThreads.lock();
     for (long wi=0;wi<ClientThreads.size();wi++)
@@ -752,14 +753,14 @@ ZServerSelect::registerServerCancellation(void (*pServerCancelRoutine)(void*))
  */
 template<class _ClientSocketType,class _ServerSocketType>
 void
-ZServerSelectBase<_ClientSocketType,_ServerSocketType>::registerClientCancellation(userClientCancelRoutine pClientCancelRoutine)
+ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>::registerClientCancellation(userClientCancelRoutine pClientCancelRoutine)
 {
     ClientCancelRoutine=pClientCancelRoutine;
 //    atThreadExit.registerLocalExit(pClientCancelRoutine,pClientCancelArgument);
 }
 template<class _ClientSocketType,class _ServerSocketType>
 void
-ZServerSelectBase<_ClientSocketType,_ServerSocketType>::registerServerCancellation(userServerCancelRoutine pClientCancelRoutine)
+ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>::registerServerCancellation(userServerCancelRoutine pClientCancelRoutine)
 {
     ServerCancelRoutine=pClientCancelRoutine;
 //    atThreadExit.registerLocalExit(pClientCancelRoutine,pClientCancelArgument);
@@ -974,7 +975,7 @@ ZServerSelect::cancelServer(int pSignal)
  */
 template<class _ClientSocketType,class _ServerSocketType>
 void
-ZServerSelectBase<_ClientSocketType,_ServerSocketType>::sendCancelToClient(long pClientRank)
+ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>::sendCancelToClient(long pClientRank)
 {
 //    ClientToCancel = pClientRank;
     if (__ZNETVERBOSE__)
@@ -1013,7 +1014,7 @@ ZServerSelectBase<_ClientSocketType,_ServerSocketType>::sendCancelToClient(long 
  */
 template<class _ClientSocketType,class _ServerSocketType>
 void
-ZServerSelectBase<_ClientSocketType,_ServerSocketType>::verifyClientAndKill(long pClientRank)
+ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>::verifyClientAndKill(long pClientRank)
 {
 ZStatus wSt;
 _ClientSocketType* wClientSocket=ClientSockets[pClientRank];
@@ -1080,7 +1081,7 @@ verifyClientAndKill_end:
  */
 template<class _ClientSocketType,class _ServerSocketType>
 void
-ZServerSelectBase<_ClientSocketType,_ServerSocketType>::cancelOneClientFromServer(long pClientRank)
+ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>::cancelOneClientFromServer(long pClientRank)
 {
     sendCancelToClient(pClientRank);
     verifyClientAndKill(pClientRank);
@@ -1088,7 +1089,7 @@ ZServerSelectBase<_ClientSocketType,_ServerSocketType>::cancelOneClientFromServe
 }// cancelOneClientFromServer
 template<class _ClientSocketType,class _ServerSocketType>
 void
-ZServerSelectBase<_ClientSocketType,_ServerSocketType>::stopAllClients(void)
+ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>::stopAllClients(void)
 {
     ClientThreads.lock();
     ClientSockets.lock();
@@ -1119,7 +1120,7 @@ ZServerSelectBase<_ClientSocketType,_ServerSocketType>::stopAllClients(void)
 
 template<class _ClientSocketType, class _ServerSocketType>
 ZStatus
-ZServerSelectBase<_ClientSocketType,_ServerSocketType>::run(const int pMaxConnections)
+ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>::run(const int pMaxConnections)
 {
 
 ZStatus wSt;
@@ -1259,7 +1260,7 @@ int         wSocketNb=0; // returned by select : number of file descriptors avai
 template<class _ClientSocketType, class _ServerSocketType>
 ZStatus
 //ZServerSelectBase<_ClientSocketType,_ServerSocketType>::handleNewConnection(ZTH_Functor prunThread)
-ZServerSelectBase<_ClientSocketType,_ServerSocketType>::handleNewConnection(void)
+ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>::handleNewConnection(void)
 {
     _ClientSocketType * wClientSocket = _ServerSocketType::zaccept();
     if (wClientSocket==nullptr)
@@ -1281,7 +1282,7 @@ ZServerSelectBase<_ClientSocketType,_ServerSocketType>::handleNewConnection(void
     wThread->setIdentity("Client");
 
     wClientSocket->Thread = wThread; // cross reference to ZThread object must be indicated on ZSocketSelect
-    wClientSocket->Server = static_cast<ZServerSelectBase<_ClientSocketType,_ServerSocketType>*>(this);   // cross reference to Server instance
+    wClientSocket->Server = static_cast<ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>*>(this);   // cross reference to Server instance
 
    threadRoutine *wCancelRoutine =new threadRoutine(ClientCancelRoutine,wClientSocket,nullptr);
    wThread->ExitRoutinesQueue.push(wCancelRoutine);
@@ -1335,7 +1336,7 @@ ZServerSelectBase<_ClientSocketType,_ServerSocketType>::handleNewConnection(void
  */
 template<class _ClientSocketType, class _ServerSocketType>
 ZStatus
-ZServerSelectBase<_ClientSocketType,_ServerSocketType>::runThread(ZArgList *pArgList)
+ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>::runThread(ZArgList *pArgList)
 {
 ZStatus wSt;
 utfdescString wAuthObject;
@@ -1519,7 +1520,7 @@ case ZAUT_Noauthentication:
 
 template<class _ClientSocketType, class _ServerSocketType>
 void
-ZServerSelectBase<_ClientSocketType,_ServerSocketType>::manageEndedClients ()
+ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>::manageEndedClients ()
 {
 // ----------here process ended threads : remove data-----------------------
 ZThread* wThread;
@@ -1563,7 +1564,7 @@ ZThread* wThread;
 
 template<class _ClientSocketType, class _ServerSocketType>
 char *
-ZServerSelectBase<_ClientSocketType,_ServerSocketType>::getPMSreportAll(ZDataBuffer& pOutput)
+ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>::getPMSreportAll(ZDataBuffer& pOutput)
 {
     ZDataBuffer wOutput;
     ZTime wT;
@@ -1595,7 +1596,7 @@ ZServerSelectBase<_ClientSocketType,_ServerSocketType>::getPMSreportAll(ZDataBuf
 
 template<class _ClientSocketType, class _ServerSocketType>
 char*
-ZServerSelectBase<_ClientSocketType,_ServerSocketType>::getPMSreportClient(long pRank,ZDataBuffer& pOutput)
+ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>::getPMSreportClient(long pRank,ZDataBuffer& pOutput)
 {
     ZDataBuffer wZDBOut;
     ZTime wT;

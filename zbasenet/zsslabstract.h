@@ -1,5 +1,5 @@
-#ifndef ZSSLBASE_H
-#define ZSSLBASE_H
+#ifndef ZSSLABSTRACT_H
+#define ZSSLABSTRACT_H
 
 #include <zconfig.h>
 
@@ -18,20 +18,23 @@ extern bool SSLLibraries_initialized;
 //#include <zbasenet/zsslsocket.h>
 
 /**
- * @brief The ZSSLBase class contains all data and routines for SSL support.
+ * @brief The ZSSLAbstract class contains all data and routines for SSL support.
  *  Socket is managed within ZSocket class family.
  * It has to be added to a ZSocket (and derived) class.
  */
-class ZSSLBase
+class ZSSLAbstract
 {
 public:
-    ZSSLBase();
-    ~ZSSLBase(void) {cleanup_openssl();}
+    ZSSLAbstract();
+    ~ZSSLAbstract(void) {cleanup_openssl();}
 
     void SSL_init(void);
     void cleanup_openssl(void);
 
     ZStatus createClientContext(void);
+
+    ZStatus createTLSClientContext(void);
+
     ZStatus createServerContext(void);
 
     void printCertificate (X509 *pCertificate,FILE* pOutput=stdout) {ZSSL_printCertificate(pCertificate,pOutput); return;}
@@ -41,14 +44,35 @@ public:
 
     ZStatus verifyCertPublicKey  (X509* pCertificate, const char *pCertFile, const char *pCertDir=nullptr);
 
-    ZStatus initHandShake(const int pSocketId);
+//    ZStatus initHandShake(const int pSocketId);
+    ZStatus initClientHandShake(const int pSocketId);
+    ZStatus initServerHandShake(const int pSocketId);
 
     ZStatus _SSLread (void *pBuf,const ssize_t pSizeToRead,ssize_t &pSizeRead);
     ZStatus _SSLwrite (const void *pBuf, const ssize_t pSizeToWrite, ssize_t &pSizeWritten);
 
+    /** @brief ZSocket::zread simple read of the socket in pBuffer  */
+    ZStatus zread (ZDataBuffer &pBuffer,size_t pSizeToRead);
+    /** @brief ZSocket::zread simple read of the socket in pBuffer  */
+    ZStatus zread (utf8String &pBuffer,size_t pSizeToRead);
 
-    ZStatus zread (ZDataBuffer& pBuffer);
-    ZStatus zwrite (ZDataBuffer& pBuffer);
+    /** @brief ZSocket::zbaseread reads the socket in pBuffer according ZBase protocol  */
+    ZStatus zbaseread (ZDataBuffer& pBuffer);
+    ZStatus zbaseread (utf8String& pBuffer);
+    /** @brief ZSocket::zbasewrite writes pBuffer to the socket according ZBase protocol  */
+    ZStatus zbasewrite (const ZDataBuffer&& pBuffer)
+    {
+      return zbasewrite((const ZDataBuffer&)pBuffer);
+    }
+    ZStatus zbasewrite (const ZDataBuffer& pBuffer);
+    ZStatus zbasewrite (const utf8String&& pBuffer)
+    {
+      return zbasewrite((const utf8String&)pBuffer);
+    }
+    ZStatus zbasewrite (const utf8String& pBuffer);
+    /** @brief ZSocket::zbasewrite Simple write of pBuffer to the socket. Returned written size is set to pSizeWritten. */
+    ZStatus zwrite (const ZDataBuffer& pBuffer, ssize_t & pSizeWritten);
+    ZStatus zwrite (const utf8String& pBuffer, ssize_t & pSizeWritten);
 
     ZStatus setDefaultCertificatePath (const char *pCertname,const char*pCertPath);
 
@@ -69,7 +93,7 @@ public:
 }; // class ZSSLBase
 #ifdef __COMMENT__
 // hereafter : not necessary.  Everything is managed either under ZSSLServerSocket (zlisten, zaccept) or ZSSLServerSelect objects
-class ZSSLServerBase: public ZSSLBase
+class ZSSLServerBase: public ZSSLAbstract
 {
 public:
     ZSSLServerBase();
@@ -118,4 +142,4 @@ ZStatus ZAuthenticate_LDAPSSL (ZSSLSocketSelect* pSocket);
 #endif // __USE_LDAP__
 */
 
-#endif // ZSSLBASE_H
+#endif // ZSSLABSTRACT_H

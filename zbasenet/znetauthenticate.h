@@ -33,7 +33,7 @@ ZStatus ZAuthenticate_LDAPS (_SocketType* pSocket,utfdescString *pAuthObject);
 
 /**
  * @brief ZAuthenticate_baseS Server base authentication via Socket.
- * Protocol :
+ * Protocol :  uses ZBase protocol
  *
  *  read user name
  *  read password
@@ -57,14 +57,14 @@ ZDataBuffer wPassword;
 ZDataBuffer wReturn;
 ZStatus     wSt;
 ZNetException wNetException;
-
+size_t wSizeRead;
 
     if (__ZNETVERBOSE__)
         {
         fprintf(stdout,"%s>> starting Base linux authentication protocol sequence using socket connection\n",_GET_FUNCTION_NAME_);
         }
 
-    wSt=pSocket->zread(wUserName);
+    wSt=pSocket->zbaseread(wUserName);
     if (wSt==ZS_SUCCESS)
             wUserName.addTermination();
     if (__ZNETVERBOSE__)
@@ -76,7 +76,7 @@ ZNetException wNetException;
         }
     pSocket->Username = wUserName.DataChar;
 
-    wSt=pSocket->zread(wPassword);
+    wSt=pSocket->zbaseread(wPassword);
     if (wSt==ZS_SUCCESS)
             wPassword.addTermination();
     if (__ZNETVERBOSE__)
@@ -106,7 +106,7 @@ ZNetException wNetException;
             }
     }// else
     wReturn.setData(&wNetException,sizeof(wNetException));
-    wSt=pSocket->zwrite(wReturn);
+    wSt=pSocket->zbasewrite(wReturn);
     if (wSt==ZS_SUCCESS)
                 wSt=wNetException.Status;
     return wSt;

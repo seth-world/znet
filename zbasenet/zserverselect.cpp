@@ -609,7 +609,7 @@ ZNetException wNetException;
         }
 
 //    pSocket->Thread->_MtxCond->wait();
-    wSt=pSocket->zread(wUserName);  // wait for select process - events queue then read
+    wSt=pSocket->_read(wUserName);  // wait for select process - events queue then read
     if (__ZNETVERBOSE__)
         {
         fprintf(stdout,
@@ -619,7 +619,7 @@ ZNetException wNetException;
         }
 
 //    pMtxCond->wait();
-    wSt=pSocket->zread(wPassword);
+    wSt=pSocket->_read(wPassword);
     if (__ZNETVERBOSE__)
         {
         fprintf(stdout,

@@ -1,7 +1,7 @@
 #ifndef ZSSLSOCKETSELECT_H
 #define ZSSLSOCKETSELECT_H
 
-#include <znet/zbasenet/zsslbase.h>
+#include <znet/zbasenet/zsslabstract.h>
 #include <znet/zbasenet/zsocketselect.h>
 
 
@@ -13,16 +13,16 @@
  * Before any read operation, Thread event queue is scanned and events are processed.
  * Then read operation occurs.
  */
-class ZSSLSocketSelect : public ZSSLBase, public ZSocketSelect
+class ZSSLSocketSelect : public ZSSLAbstract, public ZSocketSelect
 {
 public:
-    typedef ZSSLBase _Base;
+    typedef ZSSLAbstract _Base;
     ZSSLSocketSelect() {}
     ZSSLSocketSelect(ZThread *pThread) {Thread=pThread;}
     virtual ~ZSSLSocketSelect() {}
 
-    ZStatus zread (ZDataBuffer& pBuffer);
-    ZStatus zwrite (ZDataBuffer& pBuffer) {return ZSSLBase::zwrite(pBuffer);}
+    ZStatus zbaseread (ZDataBuffer& pBuffer);
+    ZStatus zbasewrite (ZDataBuffer& pBuffer) {return ZSSLAbstract::zbasewrite(pBuffer);}
     ZStatus zclose()
         {
         cleanup_openssl();

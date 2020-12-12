@@ -5,7 +5,7 @@
 
 
 ZStatus
-ZSSLSocketSelect::zread(ZDataBuffer &pBuffer)
+ZSSLSocketSelect::zbaseread(ZDataBuffer &pBuffer)
 {
 ZStatus wSt;
 /* wait until
@@ -32,7 +32,7 @@ ZStatus wSt;
     if (wSt!=ZS_SUCCESS)
                 return wSt;
 
-    return ZSSLBase::zread(pBuffer);   // then effectively read the socket
+    return ZSSLAbstract::zbaseread(pBuffer);   // then effectively read the socket
 }//ZSSLread
 
 

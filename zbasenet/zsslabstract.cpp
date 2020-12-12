@@ -1,13 +1,14 @@
-#ifndef ZSSLBASE_CPP
-#define ZSSLBASE_CPP
+#ifndef ZSSLABSTRACT_CPP
+#define ZSSLABSTRACT_CPP
 
-#include <zbasenet/znetexception.h>
-#include <zbasenet/zsslbase.h>
+#include <openssl/opensslv.h>
+#include <zbasenet/zsslabstract.h>
 #include <zbasenet/zsslclientsocket.h>
 
+#include <zbasenet/znetexception.h>
 
 void
-ZSSLBase::cleanup_openssl(void)
+ZSSLAbstract::cleanup_openssl(void)
 {
     EVP_cleanup();
     if (SSLObject!=nullptr)
@@ -20,7 +21,7 @@ ZSSLBase::cleanup_openssl(void)
 }
 
 ZStatus
-ZSSLBase::createServerContext()
+ZSSLAbstract::createServerContext()
 {
 /*    const SSL_METHOD *method;
     SSL_CTX *wContext;
@@ -44,7 +45,7 @@ ZSSLBase::createServerContext()
 }
 
 ZStatus
-ZSSLBase::createClientContext(void)
+ZSSLAbstract::createClientContext(void)
 {
     ERR_clear_error();
     SSL_init();
@@ -52,10 +53,6 @@ ZSSLBase::createClientContext(void)
     if (Context!=nullptr)
                     return ZS_SUCCESS;  // already created
 
-    if (__ZNETVERBOSE__)
-        {
-        fprintf(stdout,"%s>> creating SSL client context \n");
-        }
     Method = SSLv23_client_method();
 
     Context = SSL_CTX_new(Method);
@@ -69,11 +66,35 @@ ZSSLBase::createClientContext(void)
         return ZS_SSLINIT;
         }
     return ZS_SUCCESS;
+}//createClientContext
+ZStatus
+ZSSLAbstract::createTLSClientContext(void)
+{
+  ERR_clear_error();
+  SSL_init();
+
+  if (Context!=nullptr)
+    return ZS_SUCCESS;  // already created
+
+  Method = SSLv23_client_method();
+
+  Context = SSL_CTX_new(Method);
+  if (Context==nullptr)
+  {
+    ZNetException::getSSLError(_GET_FUNCTION_NAME_,
+        ZS_SSLINIT,
+        Severity_Fatal,
+        "Cannot initialize SSL context for SSL client socket");
+    //        zshutdown();
+    return ZS_SSLINIT;
+  }
+
+  return ZS_SUCCESS;
 }
 
-#include <openssl/opensslv.h>
+
 void
-ZSSLBase::SSL_init(void)
+ZSSLAbstract::SSL_init(void)
 {
     ZSSL_init();
 
@@ -81,7 +102,7 @@ ZSSLBase::SSL_init(void)
 
 //static ZSSL_Password_set = false;
 void
-ZSSLBase::ZSSL_set_password(const char* pPassword)
+ZSSLAbstract::ZSSL_set_password(const char* pPassword)
 {
     if (Context==nullptr)
         {
@@ -96,7 +117,7 @@ ZSSLBase::ZSSL_set_password(const char* pPassword)
 }
 
 int
-ZSSLBase::ZSSL_password_callback(char *buf,int size,
+ZSSLAbstract::ZSSL_password_callback(char *buf,int size,
                             int rwflag,void *pPassword)
 {
 char *wPassword = (char *) pPassword;
@@ -116,7 +137,7 @@ char *wPassword = (char *) pPassword;
 }
 
 ZStatus
-ZSSLBase::setDefaultCertificatePath(const char*pCertname,const char *pCertPath)
+ZSSLAbstract::setDefaultCertificatePath(const char*pCertname,const char *pCertPath)
 {
 uriString wCertname;
     if (Context==nullptr)
@@ -205,7 +226,7 @@ uriString wCertname;
 } // setCAPath
 
 ZStatus
-ZSSLBase::printSSLServerInformation(FILE*wOutput)
+ZSSLAbstract::printSSLServerInformation(FILE*wOutput)
 {
 ZStatus wSt;
 X509* wCertificate;
@@ -225,7 +246,7 @@ X509* wCertificate;
 
 
 ZStatus
-ZSSLBase::getPeerCertificate(X509* &X509_Certificate)
+ZSSLAbstract::getPeerCertificate(X509* &X509_Certificate)
 {
 //X509 *wCertificate;
 //char *line;
@@ -245,7 +266,7 @@ ZSSLBase::getPeerCertificate(X509* &X509_Certificate)
 } // getPeerCertificate
 
 ZStatus
-ZSSLBase::verifyPeerCertificate(const char* pCertificatePath,const SSLFileFormat_type pFormat)
+ZSSLAbstract::verifyPeerCertificate(const char* pCertificatePath,const SSLFileFormat_type pFormat)
 {
 ZStatus wSt=ZS_SUCCESS;
 X509 *X509_Certificate=nullptr;
@@ -271,8 +292,9 @@ verifyPeerCertificate_end:
  * @param pSocketId
  * @return
  */
+#ifdef __COMMENT__
 ZStatus
-ZSSLBase::initHandShake(const int pSocketId)
+ZSSLAbstract::initHandShake(const int pSocketId)
 {
 //----------initiating SSL handshaking ---------------------------
 
@@ -286,6 +308,7 @@ ZSSLBase::initHandShake(const int pSocketId)
             cleanup_openssl();
             return ZS_SSLINIT;
             }
+    SSL_set_connect_state(SSLObject);
     int wRet=SSL_set_fd(SSLObject,pSocketId);
 
     if (wRet==0)
@@ -316,10 +339,104 @@ ZSSLBase::initHandShake(const int pSocketId)
     return ZS_SUCCESS;
 
 } // initHandShake
+#endif // __COMMENT__
+
+ZStatus
+ZSSLAbstract::initClientHandShake(const int pSocketId)
+{
+  //----------initiating SSL handshaking ---------------------------
+
+  SSLObject=SSL_new(Context);
+  if (SSLObject==nullptr)
+  {
+    ZNetException::getSSLError(_GET_FUNCTION_NAME_,
+        ZS_SSLINIT,
+        Severity_Error,
+        " cannot initialise SSL context (SSL_new)");
+    cleanup_openssl();
+    return ZS_SSLINIT;
+  }
+
+  int wRet=SSL_set_fd(SSLObject,pSocketId);
 
 
+  if (wRet==0)
+  {
+    ZNetException::getSSLError(_GET_FUNCTION_NAME_,
+        ZS_SSLINIT,
+        Severity_Error,
+        " cannot set SSL to socket (SSL_set_fd)");
+    cleanup_openssl();
+    return ZS_SSLINIT;
+  }
+   SSL_set_connect_state(SSLObject);
 
-ZSSLBase::ZSSLBase()
+  if ( SSL_connect(SSLObject) <= 0 )			/* perform the connection */
+  {
+    ZNetException::getSSLError(_GET_FUNCTION_NAME_,
+        ZS_SSLINIT,
+        Severity_Error,
+        " cannot set SSL to socket (SSL_connect)");
+    cleanup_openssl();
+    return ZS_SSLINIT;
+  }
+  if (__ZNETVERBOSE__)
+    printSSLServerInformation();
+
+
+  //---------Here enter sequence for certificate validation---------------
+
+  return ZS_SUCCESS;
+
+} // initClientHandShake
+ZStatus
+ZSSLAbstract::initServerHandShake(const int pSocketId)
+{
+  //----------initiating SSL handshaking ---------------------------
+
+  SSLObject=SSL_new(Context);
+  if (SSLObject==nullptr)
+  {
+    ZNetException::getSSLError(_GET_FUNCTION_NAME_,
+        ZS_SSLINIT,
+        Severity_Error,
+        " cannot initialise SSL context (SSL_new)");
+    cleanup_openssl();
+    return ZS_SSLINIT;
+  }
+  SSL_set_accept_state(SSLObject);
+  int wRet=SSL_set_fd(SSLObject,pSocketId);
+
+  if (wRet==0)
+  {
+    ZNetException::getSSLError(_GET_FUNCTION_NAME_,
+        ZS_SSLINIT,
+        Severity_Error,
+        " cannot set SSL to socket (SSL_set_fd)");
+    cleanup_openssl();
+    return ZS_SSLINIT;
+  }
+
+  if ( SSL_connect(SSLObject) <= 0 )			/* perform the connection */
+  {
+    ZNetException::getSSLError(_GET_FUNCTION_NAME_,
+        ZS_SSLINIT,
+        Severity_Error,
+        " cannot set SSL to socket (SSL_connect)");
+    cleanup_openssl();
+    return ZS_SSLINIT;
+  }
+  if (__ZNETVERBOSE__)
+    printSSLServerInformation();
+
+
+  //---------Here enter sequence for certificate validation---------------
+
+  return ZS_SUCCESS;
+
+} // initServerHandShake
+
+ZSSLAbstract::ZSSLAbstract()
 {
 //    if (!SSLLibraries_initialized)
 //                                init();
@@ -333,7 +450,7 @@ ZSSLBase::ZSSLBase()
  */
 
 ZStatus
-ZSSLBase::_SSLread (void *pBuf,const ssize_t pSizeToRead,ssize_t &pSizeRead)
+ZSSLAbstract::_SSLread (void *pBuf,const ssize_t pSizeToRead,ssize_t &pSizeRead)
 {
 ZStatus wSt;
     if (__ZNETPERFORMANCE__)
@@ -344,13 +461,18 @@ ZStatus wSt;
     pSizeRead= SSL_read(SSLObject,pBuf,pSizeToRead);
     if (pSizeRead==0)
         {
-        wSt= ZS_EOF;
+//        wSt= ZS_EOF;
+        wSt=ZS_SOCKISCLOSED;
+        ZException.setMessage(_GET_FUNCTION_NAME_,
+            ZS_SOCKISCLOSED,
+            Severity_Error,
+            "Remote host closed the connection while trying to read from him");
         goto ZSSLSocket_read_end;
         }
     if (pSizeRead<0)
             {
             ZNetException::getSSLError(_GET_FUNCTION_NAME_,
-                                ZS_READERROR,
+                                ZS_SSLREADERR,
                                 Severity_Error,
                                 " Error while reading SSL socket");
             if (__ZNETVERBOSE__)
@@ -361,7 +483,7 @@ ZStatus wSt;
                             ZException.getLastComplement().toString());
                 }
             pSizeRead=0;
-            wSt= ZS_READERROR;
+            wSt= ZS_SSLREADERR;
             }
             else
                 wSt= ZS_SUCCESS;
@@ -376,44 +498,95 @@ ZSSLSocket_read_end:
     return wSt;
 }// _SSLread
 /**
- * @brief ZSocket::zread reads the socket and returns a ZDataBuffer containing the read content.
+ * @brief ZSocket::zbaseread reads the socket according ZBase protocol
+ * and returns a ZDataBuffer containing the read content.
  * NB: each socket read or write is prefixed with a ssize_t with the length of the data content.
  * @param[out] pBuffer data read
  * @return a ZStatus set to ZS_SUCCESS if OK or ZS_READERROR in case of IO error (ZException is positionned)
  */
 ZStatus
-ZSSLBase::zread (ZDataBuffer &pBuffer)
+ZSSLAbstract::zbaseread (ZDataBuffer &pBuffer)
 {
+NetSize_type wNetSize;
 ssize_t wBufferSize=0, wSizeRead=0;
+size_t wSizeCum;
 ZStatus wSt;
-    wSt=_SSLread(&wBufferSize,sizeof(wBufferSize), wSizeRead);
-    if (wSt!=ZS_SUCCESS)
-            return wSt;
-    if (wSt==ZS_EOF)
-            {
-            if (__ZNETVERBOSE__)
-                {
-                 fprintf(stdout,
-                         "%s>> EOF found while reading from SSL socket\n",_GET_FUNCTION_NAME_);
-                }
-            return ZS_EOF;
-            }
 
+/* zbase protocol says : first transmit size of data to be read (wBufferSize) - then transmit data */
+    wSt=_SSLread(&wNetSize,sizeof(NetSize_type), wSizeRead);
+    if (wSt==ZS_EOF)
+            return ZS_SOCKISCLOSED;
+    if (wSt!=ZS_SUCCESS)
+              return wSt;
+
+    wSizeCum=wBufferSize = ntohl(wNetSize);
     pBuffer.allocate(wBufferSize);
 
-/*    if (__ZNETVERBOSE__)
-    {
-        fprintf(stdout,
-                "%s>> reading <%ld> bytes from SSL socket\n",_GET_FUNCTION_NAME_, pBuffer.Size);
-    }*/
     return _SSLread(pBuffer.Data,pBuffer.Size,wSizeRead);
 
 }// ZSSLread
+ZStatus
+ZSSLAbstract::zbaseread (utf8String &pBuffer)
+{
+  ssize_t wBufferSize=0, wSizeRead=0;
+  ZStatus wSt;
+  wSt=_SSLread(&wBufferSize,sizeof(wBufferSize), wSizeRead);
+  if (wSt==ZS_EOF)
+    return ZS_SOCKISCLOSED;
+  if (wSt!=ZS_SUCCESS)
+    return wSt;
+
+  pBuffer.allocateBytes(wBufferSize);
+
+  return _SSLread(pBuffer.Data,pBuffer.ByteSize,wSizeRead);
+
+}// ZSSLread
+/**
+ * @brief ZSSLBase::zread
+ * @param pBuffer
+ * @param pSizeToRead
+ * @return
+ */
+ZStatus
+ZSSLAbstract::zread (ZDataBuffer &pBuffer,size_t pSizeToRead)
+{
+  ssize_t  wSizeRead=0;
+  ZStatus wSt;
 
 
+  pBuffer.allocate(pSizeToRead);
+
+  wSt= _SSLread(pBuffer.Data,pBuffer.Size,wSizeRead);
+  if (wSt==ZS_EOF)
+    return ZS_SOCKISCLOSED;
+  if (wSt!=ZS_SUCCESS)
+    return wSt;
+  if (wSizeRead<pBuffer.Size)
+    pBuffer.truncate(wSizeRead);
+  return wSt;
+}// ZSSLread
 
 ZStatus
-ZSSLBase::_SSLwrite (const void *pBuf, const ssize_t pSizeToWrite, ssize_t &pSizeWritten)
+ZSSLAbstract::zread (utf8String &pBuffer,size_t pSizeToRead)
+{
+  ssize_t  wSizeRead=0;
+  ZStatus wSt;
+
+
+  pBuffer.allocateBytes(pSizeToRead);
+
+  wSt= _SSLread(pBuffer.Data,pBuffer.ByteSize,wSizeRead);
+  if (wSt==ZS_EOF)
+    return ZS_SOCKISCLOSED;
+  if (wSt!=ZS_SUCCESS)
+    return wSt;
+  if (wSizeRead<pBuffer.ByteSize)
+    pBuffer.truncate(wSizeRead);
+  return wSt;
+}// ZSSLread
+
+ZStatus
+ZSSLAbstract::_SSLwrite (const void *pBuf, const ssize_t pSizeToWrite, ssize_t &pSizeWritten)
 {
     ZStatus wSt;
         if (__ZNETPERFORMANCE__)
@@ -427,18 +600,10 @@ ZSSLBase::_SSLwrite (const void *pBuf, const ssize_t pSizeToWrite, ssize_t &pSiz
     if (pSizeWritten<pSizeToWrite)
             {
             ZNetException::getSSLError(_GET_FUNCTION_NAME_,
-                                ZS_WRITEERROR,
+                                ZS_SSLWRITEERR,
                                 Severity_Error,
                                 " Error while writing to SSL socket");
-            if (__ZNETVERBOSE__ )
-                {
-                    fprintf(stdout,
-                            "%s>>error writing to SSL socket <%s>\n",
-                            _GET_FUNCTION_NAME_,
-                            ZException.getLastComplement().toString());
-                }
-
-            wSt= ZS_WRITEERROR;
+            wSt= ZS_SSLWRITEERR;
 //            goto ZSocket_write_end;
             }
         else
@@ -463,25 +628,44 @@ ZSSLBase::_SSLwrite (const void *pBuf, const ssize_t pSizeToWrite, ssize_t &pSiz
  * @return  a ZStatus set to ZS_SUCCESS if OK or ZS_WRITEERROR in case of IO error or if size written does not match size to write
  */
 ZStatus
-ZSSLBase::zwrite (ZDataBuffer &pBuffer)
+ZSSLAbstract::zbasewrite (const ZDataBuffer &pBuffer)
 {
 ssize_t wSizeWritten;
 ZStatus wSt;
-
-/*    if (__ZNETVERBOSE__)
-    {
-        fprintf(stdout,
-                "%s>> writing <%ld> bytes to SSL socket\n",_GET_FUNCTION_NAME_,pBuffer.Size);
-    }
-*/
     wSt=_SSLwrite(&pBuffer.Size,sizeof(pBuffer.Size),wSizeWritten);
     if (wSt!=ZS_SUCCESS)
             return wSt;
     return _SSLwrite(pBuffer.Data,pBuffer.Size,wSizeWritten);
 
 }//ZSSLwrite
+ZStatus
+ZSSLAbstract::zbasewrite (const utf8String &pBuffer)
+{
+  ssize_t wSizeWritten;
+  ZStatus wSt;
+  NetSize_type wNetSize;
 
+  wNetSize=htonl((NetSize_type) pBuffer.ByteSize);
 
+  wSt=_SSLwrite(&wNetSize,sizeof(NetSize_type),wSizeWritten);
+  if (wSt!=ZS_SUCCESS)
+    return wSt;
+  return _SSLwrite(pBuffer.Data,pBuffer.ByteSize,wSizeWritten);
+
+}//ZSSLwrite
+ZStatus
+ZSSLAbstract::zwrite (const ZDataBuffer &pBuffer, ssize_t &pSizeWritten)
+{
+  return _SSLwrite(pBuffer.Data,pBuffer.Size,pSizeWritten);
+}//ZSSLwrite
+
+ZStatus
+ZSSLAbstract::zwrite (const utf8String &pBuffer, ssize_t &pSizeWritten)
+{
+  ZStatus wSt;
+  return _SSLwrite(pBuffer.Data,pBuffer.ByteSize,pSizeWritten);
+
+}//ZSSLwrite
 
 //----------Authentication routines---------------------------
 
@@ -667,4 +851,4 @@ char* wLDAPHostName=nullptr;
 
 
 
-#endif // ZSSLBASE_CPP
+#endif // ZSSLABSTRACT_CPP

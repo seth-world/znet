@@ -3,7 +3,7 @@
 
 #include <zconfig.h>
 
-#include <znet/zbasenet/zserverselectbase.h>
+#include <znet/zbasenet/zserverselectabstract.h>
 #include <znet/zbasenet/zsslfunctions.h>
 #include <znet/zbasenet/zsslsocketselect.h>
 #include <znet/zbasenet/zsslserversocket.h>
@@ -13,10 +13,10 @@ using namespace zbs;
 /**
  * @brief The ZSSLServerSelect class
  */
-class ZSSLServerSelect :public ZServerSelectBase<ZSSLSocketSelect,ZSSLServerSocket>
+class ZSSLServerSelect :public ZServerSelectAbstract<ZSSLSocketSelect,ZSSLServerSocket>
 {
 friend class ZSSLClientSocket ;
-typedef ZServerSelectBase<ZSSLSocketSelect,ZSSLServerSocket> _Base;
+typedef ZServerSelectAbstract<ZSSLSocketSelect,ZSSLServerSocket> _Base;
 
 public:
     ZSSLServerSelect(void) {CertFile.clear();KeyFile.clear();}
@@ -34,12 +34,12 @@ public:
                         const char *pKeyFilename,
                         const char* pCertPath,
                         const char*pKeyPath,
-                        utfdescString &pPort,
+                        int pPort,
                         int pFamily,
                         ZAuthMethod_type pAuthType,
-                        ZServerSelectBase<ZSSLSocketSelect,ZSSLServerSocket>::ZClient_Functor pFunction,
+                        ZServerSelectAbstract<ZSSLSocketSelect,ZSSLServerSocket>::ZClient_Functor pFunction,
                            userClientCancelRoutine pClientCancelRoutine,
-                        ZServerSelectBase<ZSSLSocketSelect,ZSSLServerSocket>::ZAuth_Functor pAuthenticate,
+                        ZServerSelectAbstract<ZSSLSocketSelect,ZSSLServerSocket>::ZAuth_Functor pAuthenticate,
                         const int pMaxConnections=-1,
                         const int pSelectTimeout=__SERVERSELECTTIMEOUT_MILLISECONDS__,
                         const int pReadTimeout=__SERVERREADTIMEOUT_MILLISECONDS__,

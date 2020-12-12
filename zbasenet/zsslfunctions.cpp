@@ -55,12 +55,12 @@ decode_SFF(const SSLFileFormat_type pFormat)
 void
 ZSSL_init(void)
 {
-    SSLMtx.lock();
+
     if (SSLLibraries_initialized)
             {
-            SSLMtx.unlock();
             return;
             }
+    SSLMtx.lock();
 int wRet;
      SSL_load_error_strings();
 
