@@ -81,7 +81,7 @@ This option is supported on Windows 7, Windows Server 2008 R2, and later.
 
 
 ZStatus
-ZSocket::zsetup(utfdescString& pNode,int pPort,int pFamily,int pFlag,bool pNonBlocking,int pReadTimeout,int pWriteTimeout)
+ZSocket::zsetup(const utf8String& pNode,int pPort,int pFamily,int pFlag,bool pNonBlocking,int pReadTimeout,int pWriteTimeout)
 {
 ZStatus wSt;
 int wRet=0;
@@ -101,14 +101,6 @@ struct addrinfo* wAddrinfo_chain, *wAddrinfo_current;
             AddressLen = sizeof(sockaddr_in6);
             }
 
-    if (__ZNETVERBOSE__)
-        {
-        fprintf (stdout,
-                 "%s>> get address to setup server address <%s> service/port <%d>\n",
-                 _GET_FUNCTION_NAME_,
-                 pNode.toString(),
-                 pPort);
-        }
 
     memset(&wAddrInfo_param,0,sizeof(wAddrInfo_param));
     wAddrInfo_param.ai_family=pFamily;
@@ -128,8 +120,8 @@ struct addrinfo* wAddrinfo_chain, *wAddrinfo_current;
                                _GET_FUNCTION_NAME_,
                                ZS_SOCKADDRESS,
                                Severity_Error,
-                               "Invalid given address parameters or port number/service name : address <%s> service/port <%d>\n ",
-                               pNode.toString(),
+                               "Invalid given address parameters or port number/service name : address <%s> service/port <%d>",
+                               pNode.toCChar(),
                                pPort);
         if (__ZNETVERBOSE__)
             {
@@ -160,8 +152,6 @@ struct addrinfo* wAddrinfo_chain, *wAddrinfo_current;
         Fd = socket(wAddrinfo_current->ai_family,wAddrinfo_current->ai_socktype ,  wAddrinfo_current->ai_protocol);
         }// while (Id<0)
 
-    if (__ZNETVERBOSE__)
-            fprintf(stdout,"%s>> Socket created \n",_GET_FUNCTION_NAME_);
     AddressLen = wAddrinfo_current->ai_addrlen;
     memmove(&AddressBulk,wAddrinfo_current->ai_addr,wAddrinfo_current->ai_addrlen);
 //    cleanAddrinfo_chain (wAddrinfo_chain);  // NO: this is desallocating memory not allocated by this program
@@ -182,18 +172,9 @@ struct addrinfo* wAddrinfo_chain, *wAddrinfo_current;
                                  Severity_Severe,
                                  " Cannot set receive (read) timeout option for server socket (SO_RCVTIMEO) for timeout value <%d>",
                                  pReadTimeout);
-            if (__ZNETVERBOSE__)
-                    fprintf(stderr,"%s>> Cannot set receive (read) timeout option for server socket (SO_RCVTIMEO)for timeout value <%d>\n",
-                            _GET_FUNCTION_NAME_,
-                            pReadTimeout);
             return ZS_SOCKSETUP;
             }
-        if (__ZNETVERBOSE__)
-                {
-                fprintf(stdout,"%s>> Socket receive (read) timeout options set to %d milliseconds\n",
-                        _GET_FUNCTION_NAME_,
-                        pReadTimeout);
-                }
+
         }// if (pReadTimeout>0)
 
         if (pWriteTimeout>0)
@@ -208,16 +189,9 @@ struct addrinfo* wAddrinfo_chain, *wAddrinfo_current;
                                  Severity_Severe,
                                   " Cannot set send(write) timeout option for server socket (SO_SNDTIMEO) for timeout value <%d>",
                                  pWriteTimeout);
-            if (__ZNETVERBOSE__)
-                    fprintf(stderr,"%s>> Cannot set send(write) timeout option for server socket (SO_SNDTIMEO) for timeout value <%d>\n",
-                            _GET_FUNCTION_NAME_,
-                            pWriteTimeout);
             return ZS_SOCKSETUP;
             }
-        if (__ZNETVERBOSE__)
-                fprintf(stdout,"%s>> Socket send (write) timeout options set to %d milliseconds\n",
-                        _GET_FUNCTION_NAME_,
-                        pWriteTimeout);
+
         }// if (pWriteTimeout>0)
 
     if (!pNonBlocking) // if no option : return status
@@ -227,9 +201,6 @@ struct addrinfo* wAddrinfo_chain, *wAddrinfo_current;
     if (wSt!=ZS_SUCCESS)
                 return wSt;
 #endif // __USE_LINUX__
-    if (__ZNETVERBOSE__)
-            fprintf(stdout,"%s>> Socket options set\n",_GET_FUNCTION_NAME_);
-
     return wSt;
 }// zsetup
 
@@ -277,8 +248,6 @@ int wRet=0;
         return ZS_SOCKSETUP;
         }
 
-    if (__ZNETVERBOSE__)
-            fprintf(stdout,"%s>> Socket created\n",_GET_FUNCTION_NAME_);
     int wOptionValue = 1;
     wRet=setsockopt(Fd,SOL_SOCKET,SO_REUSEADDR,&wOptionValue,sizeof(wOptionValue));
     if (wRet !=0)
@@ -288,8 +257,7 @@ int wRet=0;
                        ZS_SOCKSETUP,
                        Severity_Error,
                        "Cannot set option for socket");
-        if (__ZNETVERBOSE__)
-                fprintf(stderr,"%s>> Cannot set option for socket (SO_REUSEADDR)\n",_GET_FUNCTION_NAME_);
+
         return ZS_SOCKSETUP;
         }
 
@@ -367,10 +335,8 @@ ZSocket::setOption (int pOption)
 {
   int wRet;
 
-  if (pOption <0)
+  if (pOption < 0)
         {
-        if (__ZNETVERBOSE__)
-            fprintf (stdout,"%s>> no option set to socket. Given option is <%d>\n",_GET_FUNCTION_NAME_,pOption);
         return ZS_SUCCESS;
         }
   wRet = fcntl (Fd, F_SETFL, pOption);
@@ -432,13 +398,6 @@ ZStatus wSt;
                                     ZS_READTIMEOUT,
                                     Severity_Error,
                                     "Timeout while reading socket");
-                if (__ZNETVERBOSE__)
-                    {
-                        fprintf(stderr,
-                                "%s>>timeout while reading socket <%s>\n",
-                                _GET_FUNCTION_NAME_,
-                                ZException.getLastComplement().toString());
-                    }
                 break;
                 }
             ZException.getErrno(-1,
@@ -446,21 +405,11 @@ ZStatus wSt;
                                 ZS_READERROR,
                                 Severity_Error,
                                 " Error while reading socket");
-            if (__ZNETVERBOSE__)
-                {
-                    fprintf(stderr,
-                            "%s>>error reading socket <%s>\n",
-                            _GET_FUNCTION_NAME_,
-                            ZException.getLastComplement().toString());
-                }
             pSizeRead=0;
             wSt= ZS_READERROR;
             break;
             }
-/*    if (pSizeRead<pSizeToRead)
-                wSt=ZS_READPARTIAL;
-            else
-                wSt= ZS_SUCCESS;*/
+
     wSt=ZS_SUCCESS;
     break;
     }// while true
@@ -538,13 +487,6 @@ ZStatus wSt;
                                     ZS_WRITETIMEOUT,
                                     Severity_Error,
                                     "Timeout while writting to socket");
-                if (__ZNETVERBOSE__)
-                    {
-                        fprintf(stderr,
-                                "%s>>timeout while writting to socket <%s>\n",
-                                _GET_FUNCTION_NAME_,
-                                ZException.getLastComplement().toString());
-                    }
                 break;
                 }
             ZException.getErrno(-1,
@@ -552,13 +494,6 @@ ZStatus wSt;
                                 ZS_WRITEERROR,
                                 Severity_Error,
                                 " Error while reading socket");
-            if (__ZNETVERBOSE__)
-                {
-                    fprintf(stderr,
-                            "%s>>error reading socket <%s>\n",
-                            _GET_FUNCTION_NAME_,
-                            ZException.getLastComplement().toString());
-                }
             pSizeWritten=0;
             wSt= ZS_WRITEERROR;
             break;
@@ -571,12 +506,7 @@ ZStatus wSt;
                                 ZS_WRITEPARTIAL,
                                 Severity_Error,
                                 "Partial write when writing to socket : not all bytes have been written");
-            if (__ZNETVERBOSE__ )
-                {
-                    fprintf(stdout,
-                            "%s>>Partial write when writing to socket : not all bytes have been written\n",
-                            _GET_FUNCTION_NAME_);
-                }
+
             wSt= ZS_WRITEERROR;
 //            goto ZSocket_write_end;
             }

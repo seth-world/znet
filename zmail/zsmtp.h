@@ -38,7 +38,7 @@ public:
     ~ZSmtp();
 
 
-    ZStatus smtpAuthenticate(const utf8String &pUsername,
+    ZStatus smtpSSLAuthenticate(const utf8String &pUsername,
                                 const utf8String &pPassword,
                                 const SSLFileFormat_type pFormat=SFF_PEM);
 
@@ -56,6 +56,7 @@ public:
 
     ZStatus smtpSendInstruction(const utf8String& pCommand, const int pExpected);
     ZStatus smtpSSLSendInstruction(const utf8String& pCommand, const int pExpected);
+    ZStatus smtpSSLReadResponse(utf8String& pResponse, const int pExpected);
 
 //signals:
 //    void status( const QString &);

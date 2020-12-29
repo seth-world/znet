@@ -7,7 +7,7 @@
 ZSSLClientSocket::ZSSLClientSocket(){}
 
 ZStatus
-ZSSLClientSocket::SSLclientSetup(utfdescString &pAddress,
+ZSSLClientSocket::SSLclientSetup(utf8String &pAddress,
                                  int pPort,
                                  int pFamily,
                                  bool pNonBlocking,

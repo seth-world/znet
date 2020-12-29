@@ -113,7 +113,7 @@ public:
 
     ZStatus _singleSetup(sockaddr_in6* pAddressBulk, const ssize_t pAddressLen);
 
-    ZStatus zsetup(utfdescString &pNode, int pPort, int pFamily, int pFlag, bool pNonBlocking, int pReadTimeout=-1, int pWriteTimeout=-1);
+    ZStatus zsetup(const utf8String &pNode, int pPort, int pFamily, int pFlag, bool pNonBlocking, int pReadTimeout=-1, int pWriteTimeout=-1);
 
     ZStatus zconnect();
 
@@ -173,7 +173,7 @@ public:
     ZSocketPMS SocketPMS;
 
     int                     Port;     /* requested port */
-    utfdescString           HostName; /* requested host name */
+    utf8String              HostName; /* requested host name */
 //    ZSocketMetaType SocketType=ZSMT_Other; /* protocol for socket : ZBase, smtp, none */
 
 };// ZSocket

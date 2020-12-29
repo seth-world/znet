@@ -318,7 +318,7 @@ int wRet=0;
     Family = pFamily;
     Port = htons((in_port_t)pPort.toLong());
 */
-    utfdescString wHost="";
+    utf8String wHost="";
     wSt=_ServerSocketType::zsetup(wHost, // setup socket for current host : must be an empty utfdescString for current host (loopback)
            pPort,       // for pPort
            pFamily,     // with pFamily (AF_INET or AF_INET6 or AF_UNSPEC

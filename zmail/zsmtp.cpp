@@ -15,6 +15,9 @@
 
 #include <zbasenet/zsslabstract.h>
 #include <zbasenet/zclientsocket.h>
+
+#include <QDebug>
+
 /**
 
 
@@ -96,13 +99,15 @@ ZSmtp::~ZSmtp()
    500  Syntax error, command unrecognized (This may include errors such
       as command line too long)
 
-   501  Syntax error in parameters or arguments
+   501  Syntax error in parameters or a// NO: this is desallocating memory not allocated by this programrguments
 
    502  Command not implemented (see Section 4.2.4)
 
    503  Bad sequence of commands
 
    504  Command parameter not implemented
+
+   535  Bad credentials
 
 
    211  System status, or system help reply
@@ -179,11 +184,13 @@ const char* decode_SmtpCode(int pResponse)
   case 501:
     return "Syntax error in parameters or arguments";
   case 502:
-    return "Command not implemented ";
+    return "Command not implemented : cannot understand your message.";
   case 503:
     return "Bad sequence of commands";
   case 504:
     return "Command parameter not implemented";
+  case 535:
+    return "Bad credentials";
   case 421:
     return "<domain> Service not available, closing transmission channel";
   case 455:
@@ -211,41 +218,62 @@ const char* decode_SmtpCode(int pResponse)
     return "unknown smtp error";
   }
 
-}
+}//decode_SmtpCode
+
+ZStatus ZSmtp::smtpSSLReadResponse(utf8String& pResponse, const int pExpected)
+{
+  const ssize_t wSizeToRead=1024;
+  utfcodeString wResponseCode;
+
+  pResponse.allocateBytes(wSizeToRead);
+  ZStatus wSt=ZSSLAbstract::zread(pResponse,wSizeToRead);
+  if (wSt!=ZS_SUCCESS)
+    return wSt;
+
+  fprintf(stdout,"Received>>%s\n",pResponse.toCChar());
+
+  wResponseCode.strnset(pResponse.toUtf(),3);
+  int wResponse = wResponseCode.toInt();
+  if ((wResponse!=pExpected)&&(wResponse!=250))
+  {
+    ZException.setMessage("ZSmtp::SSLSmtpclientConnect",
+                          ZS_SMTP_ERROR,
+                          Severity_Error,
+                          "Smtp server says <%s>",pResponse.toCChar());
+    ZException.setComplement("smtp server error code <%d> <%s>",wResponse,decode_SmtpCode(wResponse));
+    zshutdown();
+    return (ZS_SMTP_ERROR);
+  }
+  return ZS_SUCCESS;
+}//smtpSSLReadResponse
+
 ZStatus ZSmtp::smtpSSLSendInstruction(const utf8String& pCommand, const int pExpected)
 {
   ssize_t wSizeWritten;
   utf8String wBuffer;
-  const ssize_t wSizeToRead=1024;
   utfcodeString wResponseCode;
 
-  ZStatus wSt=ZSSLAbstract::zwrite(pCommand,wSizeWritten);
+  fprintf(stdout,"Sending>>%s\n",pCommand.toCChar());
+
+//  ZStatus wSt=ZSSLAbstract::zwrite(pCommand,wSizeWritten);
+  ZStatus wSt=_SSLwrite(pCommand.Data,pCommand.ByteSize-1,wSizeWritten);
   if (wSt!=ZS_SUCCESS)
       {
         zshutdown();
         return wSt;
       }
-  wSt=ZSSLAbstract::zread(wBuffer,wSizeToRead);
-  if (wSt!=ZS_SUCCESS)
-    return wSt;
-  wResponseCode.strnset(wBuffer.toUtf(),3);
-  int wResponse = wResponseCode.toInt();
-  if ((wResponse!=pExpected)&&(wResponse!=250))
-      {
-        ZException.setMessage("ZSmtp::SSLSmtpclientConnect",ZS_SMTP_ERROR,Severity_Error,"Smtp server says <%s>",wBuffer.toCChar());
-        ZException.setComplement("smtp server error code <%d> <%s>",wResponse,decode_SmtpCode(wResponse));
-        zshutdown();
-        return (ZS_SMTP_ERROR);
-      }
-      return ZS_SUCCESS;
-}//smtpSendInstruction
+      return smtpSSLReadResponse(wBuffer,pExpected);
+}//smtpSSLSendInstruction
+
+
 ZStatus ZSmtp::smtpSendInstruction(const utf8String& pCommand, const int pExpected)
 {
   ssize_t wSizeWritten;
   utf8String wBuffer;
   const ssize_t wSizeToRead=1024;
 
-  ZStatus wSt=ZSocket::zwrite(pCommand,wSizeWritten);
+//  ZStatus wSt=_SSLwrite(pCommand.Data,pCommand.ByteSize-1,wSizeWritten);
+  ZStatus wSt=ZSocket::_write(pCommand.Data,pCommand.ByteSize-1,wSizeWritten);
   if (wSt!=ZS_SUCCESS)
   {
     zshutdown();
@@ -265,6 +293,7 @@ ZStatus ZSmtp::smtpSendInstruction(const utf8String& pCommand, const int pExpect
   return ZS_SUCCESS;
 }//smtpSendInstruction
 
+
 /**
  * @brief ZClientSocket::clientConnect network connect over the client socket using ZBase protocol
  * Send credentials for base Authentication.
@@ -282,7 +311,7 @@ ZStatus ZSmtp::smtpSendInstruction(const utf8String& pCommand, const int pExpect
  * Defaulted to SFF_PEM (PEM format).
  *
  *
- * <connection to server::port>
+ * <connection to server::port> with explicit TLS encryption startup : port 587 or port 2525
 // <all this sequence must be missed>
   S:"220"
   C:"EHLO localhost\r\n"
@@ -302,17 +331,33 @@ ZStatus ZSmtp::smtpSendInstruction(const utf8String& pCommand, const int pExpect
   C:<passwordB64encoded>"\r\n"
   S:"235"
 
+
+To an encrypted port : port 465
+
+->connect, start immediately encryption
+S:"220"
+C:"EHLO localhost\r\n"  (encrypted message)
+S:"250"
+C:"AUTH LOGIN\r\n"
+S:"334"
+//GMAIL is using XOAUTH2 protocol, which basically means that password and username has to be sent in base64 coding
+// see https://developers.google.com/gmail/xoauth2_protocol
+  C:<usernameB64encoded>"\r\n"
+  S:"334"
+  C:<passwordB64encoded>"\r\n"
+  S:"235"
+
  *
  * @return
  */
 ZStatus
-ZSmtp::smtpAuthenticate(const utf8String &pUsername,
+ZSmtp::smtpSSLAuthenticate(const utf8String &pUsername,
     const utf8String &pPassword,
     const SSLFileFormat_type pFormat)
 {
   ZStatus wSt;
   ZDataBuffer wReturn;
-  utf8String wBuffer;
+  utf8String wU8Buffer,wU8Pass,wU8Return;
 
     if (!isActive())
       {
@@ -330,30 +375,7 @@ ZSmtp::smtpAuthenticate(const utf8String &pUsername,
           zshutdown();
           return ZS_SOCKCONNECT;
         }
-/*
-    wSt=ZSocket::zread(wBuffer,wSizeToRead);
-    if (wSt!=ZS_SUCCESS)
-      {
-       zshutdown();
-      return wSt;
-      }
-    int wResponse = wBuffer.toInt();
-    if (wResponse!=220)
-      {
-      ZException.setMessage("ZSmtp::SSLSmtpclientConnect",ZS_SMTP_ERROR,Severity_Error,"Smtp server says <%s>",wBuffer.toCChar());
-      ZException.setComplement("smtp server error code <%d> <%s>",wResponse,decode_SmtpCode(wResponse));
-      zshutdown();
-      return (ZS_SMTP_ERROR);
-      }
 
-
-    wSt=smtpSendInstruction("EHLO localhost\r\n",250);
-    if (wSt!=ZS_SUCCESS)
-      return wSt;
-    wSt=smtpSendInstruction("STARTTLS\r\n",250);
-    if (wSt!=ZS_SUCCESS)
-      return wSt;
-*/
     /* if OK start encryption */
   //----------SSL handshaking initiation---------------------------
   wSt= initClientHandShake(Fd);
@@ -363,34 +385,87 @@ ZSmtp::smtpAuthenticate(const utf8String &pUsername,
     return wSt;
   }
 
-  if (__ZNETVERBOSE__)
+//  if (__ZNETVERBOSE__)
     printSSLServerInformation();
 
-  wSt=smtpSSLSendInstruction("EHLO localhost\r\n",220);
+
+  wSt=smtpSSLReadResponse(wU8Return,220);
+  if (wSt!=ZS_SUCCESS)
+  {
+    ZException.setMessage("ZSmtp::smtpAuthenticate",ZS_SMTP_ERROR,Severity_Error,"Invalid first message from smtp server. See lower exception for server message.");
+    zshutdown();
+    return wSt;
+  }
+  wSt=smtpSSLSendInstruction("EHLO localhost\r\n",250);
   if (wSt!=ZS_SUCCESS)
     {
+    ZException.setMessage("ZSmtp::smtpAuthenticate",ZS_AUTHREJECTED,Severity_Error,"Welcome message rejected by smtp server. See lower exception for server message.");
     zshutdown();
     return wSt;
     }
   wSt=smtpSSLSendInstruction("AUTH LOGIN\r\n",334);
   if (wSt!=ZS_SUCCESS)
     {
+    ZException.setMessage("ZSmtp::smtpAuthenticate",ZS_AUTHREJECTED,Severity_Error,"Authorization login instruction rejected by smtp server. See lower exception for server message.");
     zshutdown();
     return wSt;
     }
-  wBuffer=pUsername;
-  wBuffer.encodeB64();
-  wBuffer += "\r\n";
-  wSt=smtpSSLSendInstruction(wBuffer,334);
+
+  wU8Buffer=pUsername;
+  fprintf(stdout,"username content\n");
+  wU8Buffer.Dump();
+
+  wU8Buffer.encodeB64();
+
+  fprintf(stdout,"Buffer content before \n");
+  wU8Buffer.Dump();
+
+  wU8Buffer.add("\r\n");
+
+  fprintf(stdout,"Buffer content\n");
+  wU8Buffer.Dump();
+
+  QByteArray wQB,wQB64;
+  wQB=pUsername.toCChar();
+
+  wQB64 = wQB.toBase64();
+  wQB64.append("\r\n");
+  int wSize=std::min(wQB64.size(),(int)wU8Buffer.ByteSize);
+  if (wQB64.size() != (int)wU8Buffer.ByteSize )
+    {
+    fprintf(stdout,"QBArray <%d> and U8 <%ld> sizes are different \n",wQB64.size(),wU8Buffer.ByteSize);
+    }
+    for (int wi=0;wi <wSize;wi++ )
+    {
+      int wQBC = wQB64[wi];
+      if (wQBC!=wU8Buffer[(size_t)wi])
+      {
+        fprintf(stderr,"Difference at position <%d> \n",wi);
+      }
+    }
+
+    qDebug() << "QByteArray <" << wQB64 << ">";
+
+
+
+  wSt=smtpSSLSendInstruction(wU8Buffer,334);
   if (wSt!=ZS_SUCCESS)
   {
     zshutdown();
     return wSt;
   }
-  wBuffer=pPassword;
-  wBuffer.encodeB64();
-  wBuffer += "\r\n";
-  wSt=smtpSSLSendInstruction(wBuffer,235);
+
+
+  wU8Pass=pPassword;
+
+  fprintf(stdout,"Pasword content\n");
+  wU8Pass.Dump();
+
+  wU8Pass.encodeB64();
+  wU8Pass.add("\r\n");
+  fprintf(stdout,"Buffer content\n");
+  wU8Pass.Dump();
+  wSt=smtpSSLSendInstruction(wU8Pass,235);
   if (wSt!=ZS_SUCCESS)
   {
     zshutdown();
@@ -470,8 +545,7 @@ ZStatus ZSmtp::setup(const utf8String &pHostName,
                       bool pNonBlocking,
                       int pTimeout)
 {
-  utfdescString wHost=pHostName.toCChar();
-  ZStatus wSt=ZSocket::zsetup(wHost,pPort,AF_UNSPEC,pNonBlocking,pTimeout,pTimeout);
+  ZStatus wSt=ZSocket::zsetup(pHostName,pPort,AF_UNSPEC,pNonBlocking,pTimeout,pTimeout);
   if (wSt!=ZS_SUCCESS)
     return wSt;
   return ZSSLAbstract::createTLSClientContext();
@@ -539,9 +613,6 @@ smtp send mail protocol sequence
 // quit smtp session
   C:"QUIT\r\n"
   S:"250"
-
-
-
 
 
 */

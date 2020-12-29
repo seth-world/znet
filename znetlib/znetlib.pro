@@ -160,6 +160,7 @@ INCLUDEPATH +=  /usr/include/libxml2
 
 
 HEADERS += $$TOOLSET_ROOT/zconfig_general.h \
+    ../zbasenet/zpresence.h \
     ../zconfig_network.h \
     ../zbasenet/znetcommon.h \
     ../zbasenet/znetexception.h \
@@ -191,6 +192,7 @@ HEADERS += $$TOOLSET_ROOT/zconfig_general.h \
 
 SOURCES +=    ../zrpc/zrpc.cpp \
 #    $$TOOLSET_NET/zbasenet/zserver.cpp \
+    ../zbasenet/zpresence.cpp \
     ../zbasenet/zsocket.cpp \
     ../zbasenet/znetcommon.cpp \
     ../zbasenet/zsslabstract.cpp \

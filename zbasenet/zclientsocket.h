@@ -14,7 +14,7 @@ class ZClientSocket : public ZSocket
 public:
   typedef ZSocket _Base;
   ZClientSocket();
-  ZStatus clientSetup(utfdescString &pAddress,
+  ZStatus clientSetup(utf8String &pAddress,
       int pPort,
       int pFamily=AF_INET,
       bool pBlocking=false,

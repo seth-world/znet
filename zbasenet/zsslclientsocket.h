@@ -38,7 +38,7 @@ public:
      * @param pWriteTimeout   idem for writing
      * @return a ZStatus
      */
-    ZStatus SSLclientSetup(utfdescString &pAddress,
+    ZStatus SSLclientSetup(utf8String &pAddress,
                            int pPort,
                            int pFamily=AF_UNSPEC,
                            bool pNonBlocking=false,
@@ -54,11 +54,8 @@ public:
                            const long pReadTimeout=__CLIENTREADTIMEOUT_MILLISECONDS__,
                            const long pWriteTimeout=__CLIENTWRITETIMEOUT_MILLISECONDS__)
     {
-
-        utfdescString wAddress;
-        wAddress=(const utf8_t*)pAddress;
         return SSLclientSetup(
-                        wAddress,
+                        pAddress,
                         pPort,
                         pFamily,
                         pNonBlocking,

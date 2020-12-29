@@ -18,7 +18,7 @@ ZClientSocket::ZClientSocket(){}
  * @return a ZStatus
  */
 ZStatus
-ZClientSocket::clientSetup(utfdescString &pAddress,
+ZClientSocket::clientSetup(utf8String &pAddress,
                            int pPort,
                            int pFamily,
                            bool       pNonBlocking,

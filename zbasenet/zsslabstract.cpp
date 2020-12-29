@@ -453,6 +453,7 @@ ZStatus
 ZSSLAbstract::_SSLread (void *pBuf,const ssize_t pSizeToRead,ssize_t &pSizeRead)
 {
 ZStatus wSt;
+char* wBuf=(char*)pBuf;
     if (__ZNETPERFORMANCE__)
             {
             SSLSocketPMS.Timer.start();
@@ -572,7 +573,6 @@ ZSSLAbstract::zread (utf8String &pBuffer,size_t pSizeToRead)
   ssize_t  wSizeRead=0;
   ZStatus wSt;
 
-
   pBuffer.allocateBytes(pSizeToRead);
 
   wSt= _SSLread(pBuffer.Data,pBuffer.ByteSize,wSizeRead);
@@ -588,6 +588,10 @@ ZSSLAbstract::zread (utf8String &pBuffer,size_t pSizeToRead)
 ZStatus
 ZSSLAbstract::_SSLwrite (const void *pBuf, const ssize_t pSizeToWrite, ssize_t &pSizeWritten)
 {
+/* debug
+ * */
+const char* wBuf=(const char*)pBuf;
+
     ZStatus wSt;
         if (__ZNETPERFORMANCE__)
                 {
@@ -662,7 +666,8 @@ ZSSLAbstract::zwrite (const ZDataBuffer &pBuffer, ssize_t &pSizeWritten)
 ZStatus
 ZSSLAbstract::zwrite (const utf8String &pBuffer, ssize_t &pSizeWritten)
 {
-  ZStatus wSt;
+//  ZStatus wSt;
+//  size_t wSize=utfStrlen<utf8_t>(pBuffer.Data);
   return _SSLwrite(pBuffer.Data,pBuffer.ByteSize,pSizeWritten);
 
 }//ZSSLwrite
