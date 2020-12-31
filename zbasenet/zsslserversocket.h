@@ -1,9 +1,9 @@
 #ifndef ZSSLSERVERSOCKET_H
 #define ZSSLSERVERSOCKET_H
 
-#include <znet/zbasenet/zserversocket.h>
-#include <znet/zbasenet/zsslabstract.h>
-#include <znet/zbasenet/zsslsocketselect.h>
+#include <zbasenet/zserversocket.h>
+#include <zbasenet/zsslabstract.h>
+#include <zbasenet/zsslsocketselect.h>
 
 /**
  * @brief The ZSSLServerSocket class

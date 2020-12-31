@@ -1,7 +1,7 @@
 #ifndef ZSERVERSOCKET_CPP
 #define ZSERVERSOCKET_CPP
 
-#include <znet/zbasenet/zserversocket.h>
+#include <zbasenet/zserversocket.h>
 
 ZStatus
 ZServerSocket::zlisten (int pMaxConnect)

@@ -108,6 +108,8 @@ public:
     {
       if (Fd!=-1)
         zclose();
+      if (SocketPMS)
+        delete SocketPMS;
       return;
     }
 
@@ -151,6 +153,10 @@ public:
 
     ZStatus setNonBlocking(bool pOption);
 
+    /** @brief setSocketPerformance sets socket performance monitoring on/off */
+    void setSocketPerformance(bool pOnOff);
+
+
 #ifdef __USE_LINUX__
     ZStatus setOption (int pOption);
     ZStatus addOption (int pOption);
@@ -170,10 +176,12 @@ public:
     struct sockaddr_in6 *AddressIPV6=&AddressBulk;
     struct sockaddr *SockAddr = (struct sockaddr*)&AddressBulk;
 
-    ZSocketPMS SocketPMS;
+    bool        PerfFlag=false; /* performance monitoring flag*/
+    ZSocketPMS* SocketPMS=nullptr;  /* performance monitor data */
 
     int                     Port;     /* requested port */
     utf8String              HostName; /* requested host name */
+
 //    ZSocketMetaType SocketType=ZSMT_Other; /* protocol for socket : ZBase, smtp, none */
 
 };// ZSocket

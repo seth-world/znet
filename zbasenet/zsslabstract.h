@@ -42,10 +42,12 @@ public:
     ZStatus printSSLServerInformation(FILE*wOutput=stdout);
     ZStatus verifyPeerCertificate(const char* pCertificatePath,const SSLFileFormat_type pFormat=SFF_PEM);
 
+    utf8String getSSLServerInformation();
+
     ZStatus verifyCertPublicKey  (X509* pCertificate, const char *pCertFile, const char *pCertDir=nullptr);
 
 //    ZStatus initHandShake(const int pSocketId);
-    ZStatus initClientHandShake(const int pSocketId);
+    ZStatus initClientHandShake(ZSocket *pSocket);
     ZStatus initServerHandShake(const int pSocketId);
 
     ZStatus _SSLread (void *pBuf,const ssize_t pSizeToRead,ssize_t &pSizeRead);
@@ -87,8 +89,8 @@ public:
     uriString KeyPath;
     SSL * SSLObject = nullptr; // Contains SSL transaction data
 
-
-    ZSocketPMS SSLSocketPMS;
+    ZSocket*    Socket=nullptr;       /* Socket SSL refers to : initialized in initClientHandshake */
+//    ZSocketPMS* SSL$$SocketPMS=nullptr;  /* pointer on pms block for associated socket : initialized in initClientHandshake */
 
 }; // class ZSSLBase
 #ifdef __COMMENT__

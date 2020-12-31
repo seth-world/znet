@@ -1,7 +1,9 @@
-#ifndef ZAUTHENTICATE_H
-#define ZAUTHENTICATE_H
-
-#include <znet/zconfig_network.h>
+#ifndef ZNETAUTHENTICATE_H
+#define ZNETAUTHENTICATE_H
+/** @file znetauthenticate.h  contains default authentication routines (system or ldap according the case) <b>
+ *                        the choice of authentication routine to use is defined by ZAuthMethod_type
+ */
+#include <zconfig_network.h>
 
 #include <ztoolset/zexceptionmin.h>
 #include <zbasenet/znetexception.h>
@@ -12,9 +14,9 @@
 
 enum ZAuthMethod_type : uint8_t {
     ZAUT_Nothing   = 0,     //!< Not allowed
-    ZAUT_Base      = 1,     //!< {username, password} checked locally
+    ZAUT_Base      = 1,     //!< {username, password} checked locally with system user base
     ZAUT_LDAP      = 2,     //!< {username, password} checked using LDAP : Username is expressed as "uid=<username> , cn=[<domain name1>,cn=<domain name ext1>....,cn=<domain ext>"
-    ZAUT_Specific  = 4,      //!< a non-standard specific routine is used
+    ZAUT_Specific  = 4,      //!< a non-standard application specific routine is used
     ZAUT_Noauthentication = 0x0F //!< No authentication is done
 };
 
@@ -32,7 +34,7 @@ ZStatus ZAuthenticate_LDAPS (_SocketType* pSocket,utfdescString *pAuthObject);
 
 
 /**
- * @brief ZAuthenticate_baseS Server base authentication via Socket.
+ * @brief ZAuthenticate_baseS Server base authentication via Socket. (called by ZAuthenticate_baseS)
  * Protocol :  uses ZBase protocol
  *
  *  read user name
@@ -50,7 +52,7 @@ ZStatus ZAuthenticate_LDAPS (_SocketType* pSocket,utfdescString *pAuthObject);
  */
 template <class _SocketType>
 ZStatus
-ZAuthenticate_baseS(_SocketType* pSocket, utfdescString *pAuthObject)
+ZAuthenticate_baseS(_SocketType* pSocket, utf8String *pAuthObject)
 {
 ZDataBuffer wUserName;
 ZDataBuffer wPassword;
@@ -93,18 +95,18 @@ size_t wSizeRead;
         wNetException.setFromZException(ZException.last()) ;
         }
     else
-    {
+        {
         wNetException.clear();
         wNetException.setMessage(ZS_SUCCESS,
-                                 Severity_Error,
+                                 Severity_Information,
                                  "User <%s>> successful authentication",
                                  wUserName.DataChar);
         wNetException.Status = ZS_SUCCESS;
         if (pAuthObject!=nullptr)  // return authentication object
             {
-            pAuthObject->fromUtf((utf8_t*)wUserName.DataChar);
+            pAuthObject->strnset((utf8_t*)wUserName.DataChar,wUserName.Size);
             }
-    }// else
+        }// else
     wReturn.setData(&wNetException,sizeof(wNetException));
     wSt=pSocket->zbasewrite(wReturn);
     if (wSt==ZS_SUCCESS)
@@ -154,7 +156,7 @@ static bool LDAP_State=false;
  */
 template <class _SocketType>
 ZStatus
-ZAuthenticate_LDAPS (_SocketType* pSocket,utfdescString* pAuthObject)
+ZAuthenticate_LDAPS (_SocketType* pSocket,utf8String* pAuthObject)
 {
 ZDataBuffer wUserName;
 ZDataBuffer wPassword;
@@ -162,7 +164,7 @@ ZDataBuffer wPassword;
 ZDataBuffer wReturn;
 ___LDAP_ERROR_TYPE__ wRet;
 ZStatus     wSt;
-utfdescString wAuthObject;
+utf8String wAuthObject;
 ZTokenizer wTokenizer;
 ZConsoleCommand_type wZCMD;
 ZNetException wNetException;
@@ -185,7 +187,6 @@ if (!LDAP_State)
     int wProtocol=LDAP_VERSION3;
     wLDAPHostUrl=__LDAP_URL__;
 
-
     wLDAPHostUrl=ldap_url_desc2str(&wDesc);
 
     fprintf(stdout,"%s>> initializing connection with LDAP server <%s>\n",
@@ -193,9 +194,6 @@ if (!LDAP_State)
             wLDAPHostUrl);
     if ( (wLdapStatus = ldap_initialize(&ldapctrl,wLDAPHostUrl)) !=LDAP_SUCCESS )
         {
-
-
-
         ZException.setMessage(_GET_FUNCTION_NAME_,
                               ZS_LDAPFAIL,
                               Severity_Fatal,
@@ -205,7 +203,7 @@ if (!LDAP_State)
         ZException.exit_abort();
         }
         if((wRet =ldap_set_option(ldapctrl, LDAP_OPT_PROTOCOL_VERSION, &wProtocol) )!= LDAP_OPT_SUCCESS)
-        {
+            {
             ldap_unbind_ext_s(ldapctrl,nullptr,nullptr);
             ZException.setMessage(_GET_FUNCTION_NAME_,
                                   ZS_LDAPFAIL,
@@ -214,7 +212,7 @@ if (!LDAP_State)
             setLdap_Message_Complement(ldapctrl);
             wRet=ldap_unbind_ext_s(ldapctrl,nullptr,nullptr);
             ZException.exit_abort();
-        }
+            }
     LDAP_State=true;
     } // !LDAP_State
 
@@ -283,8 +281,7 @@ if (!LDAP_State)
     wRet=ldap_sasl_bind_s(ldapctrl,wUserName.DataChar,nullptr,&wCredentials,nullptr,nullptr,nullptr);
     wNetException.clear();
     if (wRet!=LDAP_SUCCESS)
-    {
-
+        {
         LDAP_State=false;
         ZException.setMessage(_GET_FUNCTION_NAME_,
                               ZS_AUTHREJECTED,
@@ -305,7 +302,7 @@ if (!LDAP_State)
         wReturn.setData(&wNetException,sizeof(wNetException));
         pSocket->zwrite(wReturn);
         return ZS_AUTHREJECTED;
-    }
+        }
     wNetException.clear();
     wNetException.setMessage(ZS_SUCCESS,
                              Severity_Information,
@@ -330,6 +327,7 @@ typedef LDAPRDN* LDAPDN;
                         if (!strcmp(wTokenizer.Tokens[wi],"uid"))
                                     {
                                     wAuthObject = wTokenizer.Tokens[wi+1];
+                                    pAuthObject->strset(wTokenizer.Tokens[wi+1]);
                                     break;
                                     }
 
@@ -417,6 +415,7 @@ struct timeval wLdapTimeout;
                         {
                         memmove(wAuthObject.content,wAttrValues[0]->bv_val,wAttrValues[0]->bv_len);
                         wAuthObject.content[wAttrValues[0]->bv_len]='\0';
+                        pAuthObject->strset(wTokenizer.Tokens[wi+1]);
                         ldap_memfree((*wAttrValues)->bv_val);
                         wi++;
                         }
@@ -455,5 +454,5 @@ ZAuthenticate_LDAPS_end:
 } // ZAuthenticate_LDAPS
 #endif //__USE_LDAP__
 
-#endif // ZAUTHENTICATE_H
+#endif // ZNETAUTHENTICATE_H
 

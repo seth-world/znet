@@ -13,10 +13,10 @@
 #include <ztoolset/zexceptionmin.h>
 #include <ztoolset/zstatus.h>
 
-#include <zbasenet/zsslabstract.h>
-#include <zbasenet/zclientsocket.h>
+//#include <zbasenet/zsslabstract.h>
+//#include <zbasenet/zclientsocket.h>
 
-#include <QDebug>
+
 
 /**
 
@@ -85,9 +85,8 @@ ZSmtp::~ZSmtp()
 {
   if (isActive())
         smtpQuit();
-  //delete t;
-  //  if (Socket!=nullptr)
-  //            delete Socket;
+//  if (SmtpLog!=nullptr)
+//    fclose(SmtpLog);
 }
 
 
@@ -179,6 +178,15 @@ const char* decode_SmtpCode(int pResponse)
 {
   switch (pResponse)
   {
+  case 250:
+    return "OK ";
+  case 354:
+    return "DATA received : Server is waiting for message data.";
+  case 235:
+    return "Credentials accepted";
+  case 334:
+    return "Server is waiting for credentials.";
+
   case 500:
     return "Syntax error, command unrecognized";
   case 501:
@@ -200,7 +208,7 @@ const char* decode_SmtpCode(int pResponse)
   case 450:
     return "Requested mail action not taken: mailbox unavailable";
   case 550:
-    return "Requested action not taken: mailbox unavailable";
+    return "Requested action not taken: mailbox unavailable or invalid mail address.";
   case 451:
     return "Requested action aborted: error in processing";
   case 551:
@@ -215,55 +223,134 @@ const char* decode_SmtpCode(int pResponse)
     return "Transaction failed or No SMTP service here";
 
   default:
-    return "unknown smtp error";
+    return "unknown smtp status";
   }
 
 }//decode_SmtpCode
 
-ZStatus ZSmtp::smtpSSLReadResponse(utf8String& pResponse, const int pExpected)
+ZStatus ZSmtp::smtpSSLReadResponse( const int pExpected,int& pResponse)
 {
   const ssize_t wSizeToRead=1024;
-  utfcodeString wResponseCode;
+  utfcodeString pResponseCode;
 
-  pResponse.allocateBytes(wSizeToRead);
-  ZStatus wSt=ZSSLAbstract::zread(pResponse,wSizeToRead);
+  ServerResponse.allocateBytes(wSizeToRead);
+  ZStatus wSt=ZSSLAbstract::zread(ServerResponse,wSizeToRead);
   if (wSt!=ZS_SUCCESS)
-    return wSt;
+    {
+      logError(ZException.formatFullUserMessage().toCChar());
+      zshutdown();
+      return wSt;
+    }
 
-  fprintf(stdout,"Received>>%s\n",pResponse.toCChar());
+//  fprintf(stdout,"Received>>%s\n",pResponse.toCChar());
+  logServer(ServerResponse.toCChar());
 
-  wResponseCode.strnset(pResponse.toUtf(),3);
-  int wResponse = wResponseCode.toInt();
-  if ((wResponse!=pExpected)&&(wResponse!=250))
-  {
-    ZException.setMessage("ZSmtp::SSLSmtpclientConnect",
+  pResponseCode.strnset(ServerResponse.toUtf(),3);
+//  int pResponse = pResponseCode.toInt();
+  pResponse=pResponseCode.toInt();
+/*  if (pResponse==354)
+    return ZS_IMAPWAITNEXT;
+  if (pResponse==250)
+    return ZS_SUCCESS;
+*/
+  if (pResponse!=pExpected)
+    {
+    ZException.setMessage("ZSmtp::smtpSSLReadResponse",
                           ZS_SMTP_ERROR,
                           Severity_Error,
-                          "Smtp server says <%s>",pResponse.toCChar());
-    ZException.setComplement("smtp server error code <%d> <%s>",wResponse,decode_SmtpCode(wResponse));
+                          "Smtp server says <%s>",ServerResponse.toCChar());
+    ZException.setComplement("smtp server error code <%d> <%s>",pResponse,decode_SmtpCode(pResponse));
+
+    logError(ZException.formatFullUserMessage().toCChar());
     zshutdown();
     return (ZS_SMTP_ERROR);
-  }
+    }
   return ZS_SUCCESS;
 }//smtpSSLReadResponse
 
-ZStatus ZSmtp::smtpSSLSendInstruction(const utf8String& pCommand, const int pExpected)
+/* Extract following fields
+ *  [78.120.62.4]   -> server ip address
+250-SIZE 35882577   -> maximum message size
+250-8BITMIME        -> transmit format
+250-AUTH LOGIN PLAIN XOAUTH2 PLAIN-CLIENTTOKEN OAUTHBEARER XOAUTH  ->Authentication possibilities
+250-ENHANCEDSTATUSCODES
+250-PIPELINING
+250-CHUNKING
+250 SMTPUTF8    ->RFC 6531 internationalization
+*/
+
+
+
+void ZSmtp::analyzeEHLO(utf8String& pResponse)
+{
+  /* extract server ip address */
+  utf8String wServerAddress;
+  utf8_t* wPtr2;
+  size_t wServerMaxSize=0;
+
+  utf8_t* wPtr=utfFindEnquoted<utf8_t>(pResponse.Data,'[',']');
+  if (wPtr)
+  {
+    ServerAddress=wServerAddress=wPtr;
+    free (wPtr);
+    log("Server address is <%s>\n",ServerAddress.toCChar());
+  }
+  else
+    log("Server address not found in server response\n");
+
+
+
+   /* extract size */
+
+  while (true)
+  {
+    wPtr =pResponse.strstr((const utf8_t*)"-SIZE ");
+    if (wPtr==nullptr)
+    {
+      log("Server maximum size not found in server response\n");
+      break;
+    }
+    wPtr += sizeof("-SIZE ")-1;
+    wPtr2=wPtr;
+    while (utfIsdigit(*wPtr2))
+                wPtr2++;
+    wPtr2--;
+    int wPow=1;
+    while (wPtr2 >= wPtr)
+        {
+      wServerMaxSize += (size_t)(utftoint(*wPtr2--) * wPow) ;
+        wPow *= 10;
+        }
+    ServerMaxSize = wServerMaxSize  ;
+    log("Server maximum size is <%ld>\n",ServerMaxSize);
+    break;
+    }// while true
+
+/* UTF-8 capable */
+
+    ServerUtf8Capable = pResponse.strstr((const utf8_t*)" SMTPUTF8")!=nullptr;
+    log("Server is utf-8 capable <%s>\n",ServerUtf8Capable?"Yes":"No");
+    return;
+}
+
+ZStatus ZSmtp::smtpSSLSendWithReply(const utf8String& pCommand, const int pExpected,int& pResponse)
 {
   ssize_t wSizeWritten;
-  utf8String wBuffer;
-  utfcodeString wResponseCode;
+//  fprintf(stdout,"Sending>>%s\n",pCommand.toCChar());
 
-  fprintf(stdout,"Sending>>%s\n",pCommand.toCChar());
+  logClient(pCommand.toCChar());
+
 
 //  ZStatus wSt=ZSSLAbstract::zwrite(pCommand,wSizeWritten);
   ZStatus wSt=_SSLwrite(pCommand.Data,pCommand.ByteSize-1,wSizeWritten);
   if (wSt!=ZS_SUCCESS)
       {
-        zshutdown();
-        return wSt;
+      logError(ZException.formatFullUserMessage().toCChar());
+      zshutdown();
+      return wSt;
       }
-      return smtpSSLReadResponse(wBuffer,pExpected);
-}//smtpSSLSendInstruction
+  return smtpSSLReadResponse(pExpected,pResponse);
+}//SSLSendInstruction
 
 
 ZStatus ZSmtp::smtpSendInstruction(const utf8String& pCommand, const int pExpected)
@@ -358,7 +445,9 @@ ZSmtp::smtpSSLAuthenticate(const utf8String &pUsername,
   ZStatus wSt;
   ZDataBuffer wReturn;
   utf8String wU8Buffer,wU8Pass,wU8Return;
+  int wResponse=0;
 
+#ifdef __COMMENT__
     if (!isActive())
       {
         ZException.setMessage("ZSmtp::SSLSmtpclientConnect",ZS_SOCKCONNECT,Severity_Error,"Socket is not connected to <%s:%d>",
@@ -378,7 +467,7 @@ ZSmtp::smtpSSLAuthenticate(const utf8String &pUsername,
 
     /* if OK start encryption */
   //----------SSL handshaking initiation---------------------------
-  wSt= initClientHandShake(Fd);
+  wSt= initClientHandShake((ZSocket*)this);
   if (wSt!=ZS_SUCCESS)
   {
     zshutdown();
@@ -386,86 +475,56 @@ ZSmtp::smtpSSLAuthenticate(const utf8String &pUsername,
   }
 
 //  if (__ZNETVERBOSE__)
-    printSSLServerInformation();
+  logServer(getSSLServerInformation().toCChar());
+#endif // __COMMENT__
 
-
-  wSt=smtpSSLReadResponse(wU8Return,220);
+  wSt= SSLConnect(pFormat);
+  if (wSt!=ZS_SUCCESS)
+    return wSt;
+  wSt=smtpSSLReadResponse(220,wResponse);
   if (wSt!=ZS_SUCCESS)
   {
     ZException.setMessage("ZSmtp::smtpAuthenticate",ZS_SMTP_ERROR,Severity_Error,"Invalid first message from smtp server. See lower exception for server message.");
+    logError(ZException.formatFullUserMessage().toCChar());
     zshutdown();
     return wSt;
   }
-  wSt=smtpSSLSendInstruction("EHLO localhost\r\n",250);
+  wSt=smtpSSLSendWithReply("EHLO localhost\r\n",250,wResponse);
   if (wSt!=ZS_SUCCESS)
     {
     ZException.setMessage("ZSmtp::smtpAuthenticate",ZS_AUTHREJECTED,Severity_Error,"Welcome message rejected by smtp server. See lower exception for server message.");
+    logError(ZException.formatFullUserMessage().toCChar());
     zshutdown();
     return wSt;
     }
-  wSt=smtpSSLSendInstruction("AUTH LOGIN\r\n",334);
+
+  analyzeEHLO(ServerResponse);
+
+  wSt=smtpSSLSendWithReply("AUTH LOGIN\r\n",334,wResponse);
   if (wSt!=ZS_SUCCESS)
     {
     ZException.setMessage("ZSmtp::smtpAuthenticate",ZS_AUTHREJECTED,Severity_Error,"Authorization login instruction rejected by smtp server. See lower exception for server message.");
+    logError(ZException.formatFullUserMessage().toCChar());
     zshutdown();
     return wSt;
     }
 
   wU8Buffer=pUsername;
-  fprintf(stdout,"username content\n");
-  wU8Buffer.Dump();
-
   wU8Buffer.encodeB64();
-
-  fprintf(stdout,"Buffer content before \n");
-  wU8Buffer.Dump();
-
   wU8Buffer.add("\r\n");
 
-  fprintf(stdout,"Buffer content\n");
-  wU8Buffer.Dump();
-
-  QByteArray wQB,wQB64;
-  wQB=pUsername.toCChar();
-
-  wQB64 = wQB.toBase64();
-  wQB64.append("\r\n");
-  int wSize=std::min(wQB64.size(),(int)wU8Buffer.ByteSize);
-  if (wQB64.size() != (int)wU8Buffer.ByteSize )
-    {
-    fprintf(stdout,"QBArray <%d> and U8 <%ld> sizes are different \n",wQB64.size(),wU8Buffer.ByteSize);
-    }
-    for (int wi=0;wi <wSize;wi++ )
-    {
-      int wQBC = wQB64[wi];
-      if (wQBC!=wU8Buffer[(size_t)wi])
-      {
-        fprintf(stderr,"Difference at position <%d> \n",wi);
-      }
-    }
-
-    qDebug() << "QByteArray <" << wQB64 << ">";
-
-
-
-  wSt=smtpSSLSendInstruction(wU8Buffer,334);
+  wSt=smtpSSLSendWithReply(wU8Buffer,334,wResponse);
   if (wSt!=ZS_SUCCESS)
   {
     zshutdown();
     return wSt;
   }
 
-
   wU8Pass=pPassword;
-
-  fprintf(stdout,"Pasword content\n");
-  wU8Pass.Dump();
-
   wU8Pass.encodeB64();
   wU8Pass.add("\r\n");
-  fprintf(stdout,"Buffer content\n");
-  wU8Pass.Dump();
-  wSt=smtpSSLSendInstruction(wU8Pass,235);
+
+  wSt=smtpSSLSendWithReply(wU8Pass,235,wResponse);
   if (wSt!=ZS_SUCCESS)
   {
     zshutdown();
@@ -477,8 +536,150 @@ ZSmtp::smtpSSLAuthenticate(const utf8String &pUsername,
 }// SSLSmtpclientConnect
 
 
-/*
+#ifdef __COMMENT__
+uriString ZSmtp::generateLogfilename()
+{
+  uriString wName = "smtplog";
+//  wName += ZDateFull::currentDateTime().toUTC().toCChar();  // for debug : no date/time
+  wName += ".log";
+  return wName;
+}
 
+
+ZStatus ZSmtp::openLog(const char* pLogname)
+{
+  SmtpLog =  fopen (pLogname,"w");
+  if (SmtpLog==nullptr)
+  {
+    fprintf(stderr,"ZSmtp::openLog-E-IVLOGFIL Cannot open log file <%s>.SmtpMessage loggin disabled.\n",pLogname);
+    ZSMOP &= ~ZSMOP_LOG;
+  }
+  else
+  {
+    fprintf(SmtpLog,"ZSmtp::start starting smtp session at <%s>\n",ZDateFull::currentDateTime().toLocaleFormatted().toCChar());
+    fprintf(SmtpLog," Performance tracking is %s\n",PerformanceTrack?"activated":"disabled");
+    ZSMOP |= ZSMOP_LOG;
+  }
+}
+
+void ZSmtp::setPerformanceTracking (bool pPerf)
+{
+  /*  PerformanceTrack=pPerf;
+  if (pPerf)
+    ZVerbose |= ZVB_NetStats;
+  else
+    ZVerbose &= ~ ZVB_NetStats;
+*/
+  setSocketPerformance(pPerf);
+
+  log(" Performance tracking is %s\n",PerformanceTrack?"activated":"disabled");
+}
+
+void ZSmtp::displayPerformanceReport(FILE*pOutput)
+{
+  ZDataBuffer wZDB;
+  int wWritten;
+  utf8String wReport = ZSocket::SocketPMS->getSocketReport();
+  fwrite(wReport.toCChar(),wReport.ByteSize,1, pOutput);
+}
+
+void ZSmtp::logServer(const char* pMessage)
+{
+  if (!(ZSMOP & ZSMOP_LOG))
+    return;
+  fprintf(SmtpLog,"Server>%s",pMessage);
+  fflush(SmtpLog);
+
+}
+void ZSmtp::logClient(const char* pMessage)
+{
+  if (!(ZSMOP & ZSMOP_LOG))
+    return;
+  fprintf(SmtpLog,"Client>%s",pMessage);
+  fflush(SmtpLog);
+}
+void ZSmtp::logError(const char* pMessage,...)
+{
+  if (!(ZSMOP & ZSMOP_LOG))
+    return;
+  char wMessage [300];
+  va_list arglist;
+  va_start (arglist, pMessage);
+  vsnprintf(wMessage,250,pMessage,arglist);
+  va_end(arglist);
+  fprintf(SmtpLog,"Error>%s",wMessage);
+  fflush(SmtpLog);
+}
+void ZSmtp::log(const char* pMessage,...)
+{
+  if (!(ZSMOP & ZSMOP_LOG))
+    return;
+  char wMessage [300];
+  va_list arglist;
+  va_start (arglist, pMessage);
+  vsnprintf(wMessage,250,pMessage,arglist);
+  va_end(arglist);
+  fprintf(SmtpLog,wMessage);
+  fflush(SmtpLog);
+}
+/*
+ZStatus ZSmtp::setup(const utf8String &pHostName,
+    int pPort,
+    bool pNonBlocking,
+    int pTimeout)
+{
+  ZSMOP=ZSMOP_DIRECTTLS | ZSMOP_BODYPLAIN;
+
+  ZStatus wSt=ZSocket::zsetup(pHostName,pPort,AF_UNSPEC,pNonBlocking,pTimeout,pTimeout);
+  if (wSt!=ZS_SUCCESS)
+    return wSt;
+  return ZSSLAbstract::createTLSClientContext();
+}
+*/
+ZStatus ZSmtp::setup(const utf8String &pHostName,
+                    int pZSMOP,
+                    int pPort,
+                    const char *pLogFile,
+                    bool pNonBlocking,
+                    int pTimeout)
+{
+  ZSMOP = pZSMOP;
+
+  /* smtp messages loggin */
+  if (pLogFile!=nullptr)
+  {
+    openLog(pLogFile);
+  } //  if (pLogFile!=nullptr)
+  else
+  /* if no log file name but option is required, then propose a logfile name */
+  {
+    if (ZSMOP & ZSMOP_LOG)
+    {
+      openLog(generateLogfilename().toCChar());
+    }
+  }
+
+  setPerformanceTracking(ZSMOP & ZSMOP_PERFORMANCE);
+
+  ZStatus wSt=ZSocket::zsetup(pHostName,pPort,AF_UNSPEC,pNonBlocking,pTimeout,pTimeout);
+  if (wSt!=ZS_SUCCESS)
+    {
+    logError(ZException.formatFullUserMessage().toCChar());
+    return wSt;
+    }
+  wSt= ZSSLAbstract::createTLSClientContext();
+  if (wSt!=ZS_SUCCESS)
+  {
+    logError(ZException.formatFullUserMessage().toCChar());
+    return wSt;
+  }
+  return wSt;
+}
+#endif // __COMMENT__
+
+/*
+plain text mail
+---------------
 C:"MAIL FROM:<"<senderemailaddress>">\r\n"
 S:"250"
 
@@ -496,7 +697,7 @@ S:"250"
 */
 #include <stdarg.h>
 
-ZStatus ZSmtp::sendMail(const utf8String &pMailBody,
+ZStatus ZSmtp::sendSimpleMail(utf8String &pMailBody,
                         const utf8String &pSubject,
                         const utf8String &pFrom,
                         const utf8String &pTo)
@@ -505,51 +706,616 @@ ZStatus ZSmtp::sendMail(const utf8String &pMailBody,
   ZStatus wSt;
   ZDataBuffer wReturn;
   utf8String wBuffer;
+  int wResponse=0;
 
+  TotalSize = pMailBody.ByteSize;
+  TotalSize += 1000 ;
+
+  CurrentSize = 0;
+
+  log("sendSimpleMail subject <%s>\n",pSubject.toCChar());
+
+/* smtp header */
   wBuffer.sprintf("MAIL FROM:<%s>\r\n",pFrom.toCChar());
 
-  wSt=smtpSSLSendInstruction(wBuffer,250);
+  wSt=smtpSSLSendWithReply(wBuffer,250,wResponse);
   if (wSt!=ZS_SUCCESS)
     return wSt;     /* no shutdown here in case of error */
 
   wBuffer.sprintf("RCPT TO:<%s>\r\n",pTo.toCChar());
 
-  wSt=smtpSSLSendInstruction(wBuffer,250);
+  wSt=smtpSSLSendWithReply(wBuffer,250,wResponse);
   if (wSt!=ZS_SUCCESS)
     return wSt;     /* no shutdown here in case of error */
-  wSt=smtpSSLSendInstruction("DATA\r\n",354);
+  wSt=smtpSSLSendWithReply("DATA\r\n",354,wResponse);
   if (wSt!=ZS_SUCCESS)
     return wSt;     /* no shutdown here in case of error */
+/* mail data */
+  wBuffer.sprintf("To: %s\r\n",pTo.toCChar() );
+  wBuffer.addsprintf("From: %s\r\n",pFrom.toCChar() );
+  wBuffer.addsprintf("Subject: %s\r\n\r\n",pSubject.toCChar() );
+  CurrentSize += 300;
 
-  wBuffer.sprintf("To: %s\n",pTo.toCChar() );
-  wBuffer.addsprintf("From: %s\n",pFrom.toCChar() );
-  wBuffer.addsprintf("Subject: %s\n\n",pSubject.toCChar() );
+  pMailBody.replace("\n","\r\n");
   wBuffer += pMailBody;
-  wBuffer.replace("\n","\r\n");
+
   wBuffer.add("\r\n.\r\n" );
-/*
-  message.append(body);
-  message.replace( QString::fromLatin1( "\n" ), QString::fromLatin1( "\r\n" ) );
-  message.replace( QString::fromLatin1( "\r\n.\r\n" ),
-      QString::fromLatin1( "\r\n..\r\n" ) );
-  this->From = pFrom;
-*/
-  wSt=smtpSSLSendInstruction(wBuffer,250);
+
+  wSt=smtpSSLSendWithReply(wBuffer,250,wResponse);
+  if (wSt==ZS_SUCCESS)
+      CurrentSize += pMailBody.ByteSize;
+  log("mail sent at <%s> with returned smtp status <%d> <%s> ZStatus <%s>\n",
+      ZDateFull::currentDateTime().toLocaleFormatted().toCChar(),
+      wResponse,
+      decode_SmtpCode(wResponse),
+      decode_ZStatus(wSt));
+
   return wSt;     /* no shutdown here in case of error */
-}
+} //sendSimpleMail
 
 
 
-ZStatus ZSmtp::setup(const utf8String &pHostName,
-                      int pPort,
-                      bool pNonBlocking,
-                      int pTimeout)
+/*   content of a MIME mail with attachment
+ * ------------------------------------------
+ *  sources
+ *    <http://www.gentle.it/alvise/smtp.htm>
+ *    <https://www.codeguru.com/cpp/i-n/internet/email/article.php/c3405/EMail-File-Attachments-Using-MIME.htm>
+ *
+ *  here below a skeleton for mail data
+ * -------------------------------------
+From: <donald.duck@disney.com> CRLF
+To: <mickey.mouse@disney.com> CRLF
+Subject: foobar CRLF
+MIME-Version: 1.0 CRLF
+Content-Type: multipart/mixed; CRLF
+ boundary= "KkK170891tpbkKk__FV_KKKkkkjjwq" CRLF
+CRLF
+--KkK170891tpbkKk__FV_KKKkkkjjwq CRLF
+Content-Type: text/plain; charset=US-ASCII CRLF
+CRLF
+here goes the text message CRLF
+CRLF
+--KkK170891tpbkKk__FV_KKKkkkjjwq CRLF
+Content-Type: application/octet-stream CRLF
+Content-Transfer-Encoding: base64 CRLF
+Content-Disposition: attachment; CRLF
+ filename= "suggested name of the attachment" CRLF
+CRLF
+here goes the Base64 encoded attachment CRLF
+--KkK170891tpbkKk__FV_KKKkkkjjwq-- CRLF
+CRLF.CRLF
+*/
+
+ZStatus
+ZSmtp::sendMimeMail(const utf8String &pFrom,
+                    const utf8String &pTo,
+                    const utf8String &pSubject,
+                    const utf8String &pMailBody,
+                    const uriString* pAttachmentFile,
+                    int     pOptions)
 {
-  ZStatus wSt=ZSocket::zsetup(pHostName,pPort,AF_UNSPEC,pNonBlocking,pTimeout,pTimeout);
+  ZStatus wSt;
+  ZDataBuffer wReturn;
+  utf8String wBuffer;
+  int wResponse=0;
+/* before sending : an evaluation of mail size must be done :
+ * attachment file size (test if exist fimail sent atrst, then get its size)
+ * mail message size
+ * evaluation of total mail data size
+ */
+  log("sendMimeMail mail subject <%s> \n",pSubject.toCChar());
+
+  TotalSize = pMailBody.ByteSize;
+  if (pAttachmentFile)
+      TotalSize += size_t(double(200 + (pAttachmentFile->getFileSize()) * 1.3)) ; /* because B64 encoding */
+  TotalSize += 2000 ;
+
+  CurrentSize = 0;
+
+/* smtp header */
+  wBuffer.sprintf("MAIL FROM:<%s>\r\n",pFrom.toCChar());
+
+  wSt=smtpSSLSendWithReply(wBuffer,250,wResponse);
+  if (wSt!=ZS_SUCCESS)
+    return wSt;     /* no shutdown here in case of error */
+
+  wBuffer.sprintf("RCPT TO:<%s>\r\n",pTo.toCChar());
+
+  wSt=smtpSSLSendWithReply(wBuffer,250,wResponse);
+  if (wSt!=ZS_SUCCESS)
+    return wSt;     /* no shutdown here in case of error */
+
+
+
+  wSt=smtpSSLSendWithReply("DATA\r\n",354,wResponse);
+  if (wSt!=ZS_SUCCESS)
+    return wSt;     /* no shutdown here in case of error */
+
+  CurrentSize += 100;
+
+/* mail data */
+
+  wBuffer.sprintf("From: %s\r\n",pFrom.toCChar() );
+  wBuffer.addsprintf("To: %s\r\n",pTo.toCChar() );
+  wBuffer.addsprintf("Subject: %s\r\n",pSubject.toCChar() );
+  wBuffer+=   "MIME-Version: 1.0\r\n"
+              "Content-Type: multipart/mixed;\r\n";
+
+  wSt=SSLSend(wBuffer);
   if (wSt!=ZS_SUCCESS)
     return wSt;
-  return ZSSLAbstract::createTLSClientContext();
-}
+
+  CurrentSize += 100;
+
+  wBuffer.sprintf("      boundary=\"%s\" \r\n\r\n",MIMEBoundary); /* nota bene : double CRLF */
+  wSt=SSLSend(wBuffer);
+  if (wSt!=ZS_SUCCESS)
+    return wSt;
+
+/* mail message starting */
+  wBuffer.sprintf("--%s\r\n",MIMEBoundary);
+  wSt=SSLSend(wBuffer);
+  if (wSt!=ZS_SUCCESS)
+    return wSt;
+/* mail message type and encoding : type text/plain or text/html    charset=US-ASCII UTF8 ISO8859-1 according server capabilities */
+
+  const char* wMimeText = "text/plain";
+  const char* wCharSet  = "US-ASCII" ;
+
+  wMimeText = getZSMOMIME(pOptions);
+
+  if (pOptions & ZSMOP_UTF8)
+    wCharSet = "UTF-8";
+  else
+    if (pOptions & ZSMOP_LATIN1)
+      wCharSet = "ISO-8859-1";
+
+
+/* here is set body message type and encoding */
+  wBuffer.sprintf("Content-Type: %s; charset=%s \r\n\r\n", /* nota bene : double CRLF */
+                  wMimeText,wCharSet);
+
+
+  wSt=SSLSend(wBuffer);
+  if (wSt!=ZS_SUCCESS)
+    return wSt;
+
+  CurrentSize += 300;
+
+/* mail message */
+  wBuffer = pMailBody;
+  wBuffer += "\r\n\r\n";    /* nota bene : double CRLF */
+  wSt=SSLSend(wBuffer);
+  if (wSt!=ZS_SUCCESS)
+    return wSt;
+
+  CurrentSize += pMailBody.ByteSize + 5 ;
+  if (pAttachmentFile)
+    {
+    if (pAttachmentFile->exists())
+        {
+          wSt=smtpSendAttachement(*pAttachmentFile);
+          if (wSt!=ZS_SUCCESS)
+            return wSt;
+        }
+        else
+          log("ZSmtp::sendMimeMail-E Attachment file <%s> does not exist- Mail is sent without attachment.\n",
+              pAttachmentFile->toCChar());
+    }
+  /* end attachments */
+  wBuffer.sprintf("--%s--\r\n",MIMEBoundary);
+  wSt=SSLSend(wBuffer);
+  if (wSt!=ZS_SUCCESS)
+    return wSt;
+
+  wBuffer="\r\n.\r\n";
+  wSt=smtpSSLSendWithReply(wBuffer,250,wResponse);
+
+  log("mail sent at <%s> with returned smtp status <%d> <%s> ZStatus <%s>\n",
+      ZDateFull::currentDateTime().toLocaleFormatted().toCChar(),
+      wResponse,
+      decode_SmtpCode(wResponse),
+      decode_ZStatus(wSt));
+  return wSt;
+}//sendMimeMail
+
+ZStatus
+ZSmtp::sendMimeMailOld(const utf8String &pFrom,
+                      const utf8String &pTo,
+                      const utf8String &pSubject,
+                      const utf8String &pMailBody,
+                      const uriString &pAttachmentFile,
+                      int     pOptions)
+{
+  ZStatus wSt;
+  ZDataBuffer wReturn;
+  utf8String wBuffer;
+  int wResponse=0;
+  /* before sending : an evaluation of mail size must be done :
+ * attachment file size (test if exist first, then get its size)
+ * mail message size
+ * evaluation of total mail data size
+ */
+  log("sendMimeMail mail subject <%s> \n",pSubject.toCChar());
+  if (!pAttachmentFile.exists())
+  {
+    wBuffer.sprintf("Attachement file <%s> not found : mail send cancelled status ZS_FILENOTEXIST",pAttachmentFile.toCChar());
+    logError(wBuffer.toCChar());
+    return ZS_FILENOTEXIST;
+  }
+  TotalSize = pMailBody.ByteSize;
+  TotalSize += size_t(double(pAttachmentFile.getFileSize()) * 1.3) ; /* because B64 encoding */
+  TotalSize += 2000 ;
+
+  CurrentSize = 0;
+
+  /* smtp header */
+  wBuffer.sprintf("MAIL FROM:<%s>\r\n",pFrom.toCChar());
+
+  wSt=smtpSSLSendWithReply(wBuffer,250,wResponse);
+  if (wSt!=ZS_SUCCESS)
+    return wSt;     /* no shutdown here in case of error */
+
+  wBuffer.sprintf("RCPT TO:<%s>\r\n",pTo.toCChar());
+
+  wSt=smtpSSLSendWithReply(wBuffer,250,wResponse);
+  if (wSt!=ZS_SUCCESS)
+    return wSt;     /* no shutdown here in case of error */
+
+
+
+  wSt=smtpSSLSendWithReply("DATA\r\n",354,wResponse);
+  if (wSt!=ZS_SUCCESS)
+    return wSt;     /* no shutdown here in case of error */
+
+  CurrentSize += 100;
+
+  /* mail data */
+
+  wBuffer.sprintf("From: %s\r\n",pFrom.toCChar() );
+  wBuffer.addsprintf("To: %s\r\n",pTo.toCChar() );
+  wBuffer.addsprintf("Subject: %s\r\n",pSubject.toCChar() );
+  wBuffer+=   "MIME-Version: 1.0\r\n"
+             "Content-Type: multipart/mixed;\r\n";
+
+  wSt=SSLSend(wBuffer);
+  if (wSt!=ZS_SUCCESS)
+    return wSt;
+
+  CurrentSize += 100;
+
+  wBuffer.sprintf("      boundary=\"%s\" \r\n\r\n",MIMEBoundary); /* nota bene : double CRLF */
+  wSt=SSLSend(wBuffer);
+  if (wSt!=ZS_SUCCESS)
+    return wSt;
+
+  /* mail message starting */
+  wBuffer.sprintf("--%s\r\n",MIMEBoundary);
+  wSt=SSLSend(wBuffer);
+  if (wSt!=ZS_SUCCESS)
+    return wSt;
+  /* mail message type and encoding : type text/plain or text/html    charset=US-ASCII UTF8 ISO8859-1 according server capabilities */
+
+  const char* wMimeText = "text/plain";
+  const char* wCharSet  = "US-ASCII" ;
+
+  wMimeText = getZSMOMIME(pOptions);
+
+  if (pOptions & ZSMOP_UTF8)
+    wCharSet = "UTF-8";
+  else
+      if (pOptions & ZSMOP_LATIN1)
+    wCharSet = "ISO-8859-1";
+
+
+  /* here is set body message type and encoding */
+  wBuffer.sprintf("Content-Type: %s; charset=%s \r\n\r\n", /* nota bene : double CRLF */
+      wMimeText,wCharSet);
+
+
+  wSt=SSLSend(wBuffer);
+  if (wSt!=ZS_SUCCESS)
+    return wSt;
+
+  CurrentSize += 300;
+
+  /* mail message */
+  wBuffer = pMailBody;
+  wBuffer += "\r\n\r\n";    /* nota bene : double CRLF */
+  wSt=SSLSend(wBuffer);
+  if (wSt!=ZS_SUCCESS)
+    return wSt;
+
+  CurrentSize += pMailBody.ByteSize + 5 ;
+
+  /* attachment */
+
+  wBuffer.sprintf("--%s\r\n",MIMEBoundary);
+  wSt=SSLSend(wBuffer);
+  if (wSt!=ZS_SUCCESS)
+    return wSt;
+
+
+  wBuffer.sprintf("Content-Type: application/octet-stream \r\n"
+                  "Content-Transfer-Encoding: base64 \r\n"
+                  "Content-Disposition: attachment; \r\n"
+                  " filename=\"%s\"\r\n\r\n",                    /* nota bene : double CRLF */
+      pAttachmentFile.getBasename().toCChar());
+
+  wSt=SSLSend(wBuffer);
+  if (wSt!=ZS_SUCCESS)
+    return wSt;
+
+  CurrentSize += 200 ;
+
+  ZDataBuffer wZDB;
+  wSt=pAttachmentFile.loadContent(wZDB);
+  if (wSt!=ZS_SUCCESS)  /* here must cancel mail send */
+  {
+    logError("Mail interruption by client.Mail reset transmitted.");
+    logError(ZException.formatFullUserMessage().toCChar());
+    wSt=smtpSSLSendWithReply("RSET\r\n",250,wResponse); /* send Reset to server to forget current mail */
+    return wSt;
+  }
+  wSt=wZDB.encryptB64();
+  if (wSt!=ZS_SUCCESS)  /* here must cancel mail send */
+  {
+    logError("Mail interruption by client. Mail reset transmitted.");
+    logError(ZException.formatFullUserMessage().toCChar());
+    wSt=smtpSSLSendWithReply("RSET\r\n",250,wResponse); /* send Reset to server to forget current mail */
+    return wSt;
+  }
+  //  wBuffer = wZDB.Data ;
+  //  wBuffer += "\r\n";
+  //  wSt=SSLSendInstruction(wBuffer,354);
+  wZDB.appendText("\r\n");
+  wSt=SSLSendHuge(wZDB);
+  if (wSt!=ZS_SUCCESS)
+    return wSt;
+
+  /* end attachment*/
+  wBuffer.sprintf("--%s--\r\n",MIMEBoundary);
+  wSt=SSLSend(wBuffer);
+  if (wSt!=ZS_SUCCESS)
+    return wSt;
+  wBuffer="\r\n.\r\n";
+  wSt=smtpSSLSendWithReply(wBuffer,250,wResponse);
+  //  if (wSt==ZS_IMAPWAITNEXT)
+  //   wSt=smtpSSLReadResponse(250);
+  if ((wSt!=ZS_SUCCESS)&&(wSt!=ZS_IMAPWAITNEXT))
+    return wSt;
+
+  log("mail sent at <%s> with returned smtp status <%d> <%s> ZStatus <%s>\n",
+      ZDateFull::currentDateTime().toLocaleFormatted().toCChar(),
+      wResponse,
+      decode_SmtpCode(wResponse),
+      decode_ZStatus(wSt));
+  return wSt;
+}//sendMimeMailOld
+
+ZStatus
+ZSmtp::sendMimeMailMulti(const utf8String &pFrom,
+                        zbs::ZArray<utf8String> &pTos,
+                        const utf8String &pSubject,
+                        const utf8String &pMailBody,
+                        zbs::ZArray<uriString> &pAttachments,
+                        int     pOptions)
+{
+  ZStatus wSt;
+  ZDataBuffer wReturn;
+  utf8String wBuffer;
+  int wResponse=0;
+  /* before sending : an evaluation of mail size must be done :
+ * attachment file size (test if exist first, then get its size)
+ * mail message size
+ * evaluation of total mail data size
+ */
+  log("sendMimeMailMulti subject <%s> \n",pSubject.toCChar());
+
+  if (pTos.count() > 100 )
+    log("Warning: Recipients count is <%ld>. It must be less than 100.\n",pTos.count());
+
+  for (long wi=0;wi < pAttachments.count();wi++)
+      if (!pAttachments[wi].exists())
+        {
+        wBuffer.sprintf("Attachement file <%s> not found : mail send cancelled status ZS_FILENOTEXIST",pAttachments[wi].toCChar());
+        logError(wBuffer.toCChar());
+        return ZS_FILENOTEXIST;
+        }
+
+  TotalSize = pMailBody.ByteSize;
+  for (long wi=0;wi < pAttachments.count();wi++)
+      TotalSize += size_t(double(pAttachments[wi].getFileSize()) * 1.3) ; /* because B64 encoding */
+  TotalSize += 2000 ;
+
+  CurrentSize = 0;
+
+  /* smtp header */
+  wBuffer.sprintf("MAIL FROM:<%s>\r\n",pFrom.toCChar());
+
+  wSt=smtpSSLSendWithReply(wBuffer,250,wResponse);
+  if (wSt!=ZS_SUCCESS)
+    return wSt;     /* no shutdown here in case of error */
+
+  /* Recipients */
+  /* According to RFC 5321 :
+   * 4.5.3.1.8.  Recipients Buffer
+   The minimum total number of recipients that MUST be buffered is 100
+   recipients.  ....  A client that needs to deliver a message containing over 100 RCPT commands
+   SHOULD be prepared to transmit in 100-recipient "chunks" if the
+   server declines to accept more than 100 recipients in a single
+   message.*/
+
+  wBuffer="";
+  for (long wi=0; wi < pTos.count();wi++)
+      {
+      wBuffer.sprintf("RCPT TO:<%s>\r\n",pTos[wi].toCChar());
+      wSt=smtpSSLSendWithReply(wBuffer,250,wResponse);        /* One validation per Recipient address */
+      if (wSt!=ZS_SUCCESS)
+        {
+        if ((wSt&ZS_SMTP_ERROR)==ZS_SMTP_ERROR)
+          {
+          /* if invalid address smtp server sends 550 code*/
+          if (wResponse==550)
+            return ZS_SMTP_IVMAIL;
+          }
+        return wSt;     /* no shutdown here in case of error */
+        }
+      }
+ // wSt=smtpSSLSendWithReply(wBuffer,250,wResponse);
+ // if (wSt!=ZS_SUCCESS)
+ //   return wSt;     /* no shutdown here in case of error */
+
+
+  wSt=smtpSSLSendWithReply("DATA\r\n",354,wResponse);
+  if ((wSt!=ZS_IMAPNEXT)&& (wSt!=ZS_SUCCESS))
+      return wSt;     /* no shutdown here in case of error */
+
+  CurrentSize += 100;
+
+  /* mail data */
+  wBuffer.sprintf("From: %s\r\n",pFrom.toCChar() );
+  /* Must be less than 100 */
+  for (long wi=0; wi < pTos.count();wi++)
+    wBuffer.addsprintf("To: %s\r\n",pTos[wi].toCChar() );
+
+  wBuffer.addsprintf("Subject: %s\r\n",pSubject.toCChar() );
+  wBuffer+=   "MIME-Version: 1.0\r\n"
+             "Content-Type: multipart/mixed;\r\n";
+
+  wSt=SSLSend(wBuffer);
+  if (wSt!=ZS_SUCCESS)
+    return wSt;
+
+  CurrentSize += 100;
+
+  wBuffer.sprintf("      boundary=\"%s\" \r\n\r\n",MIMEBoundary); /* nota bene : double CRLF */
+  wSt=SSLSend(wBuffer);
+  if (wSt!=ZS_SUCCESS)
+    return wSt;
+
+  /* mail message starting */
+
+  wBuffer.sprintf("--%s\r\n",MIMEBoundary);
+  wSt=SSLSend(wBuffer);
+  if (wSt!=ZS_SUCCESS)
+    return wSt;
+  /* mail message type and encoding : type text/plain or text/html    charset=US-ASCII UTF8 ISO8859-1 according server capabilities */
+
+  const char* wMimeText = "text/plain";
+  const char* wCharSet  = "US-ASCII" ;
+
+  wMimeText = getZSMOMIME(pOptions);
+
+  if (pOptions & ZSMOP_UTF8)
+    wCharSet = "UTF-8";
+  else
+      if (pOptions & ZSMOP_LATIN1)
+    wCharSet = "ISO-8859-1";
+
+
+  /* here is set body message type and encoding */
+  wBuffer.sprintf("Content-Type: %s; charset=%s \r\n\r\n", /* nota bene : double CRLF */
+                  wMimeText,wCharSet);
+
+  wSt=SSLSend(wBuffer);
+  if (wSt!=ZS_SUCCESS)
+    return wSt;
+
+  CurrentSize += 300;
+
+  /* mail message */
+  wBuffer = pMailBody;
+  wBuffer += "\r\n\r\n";    /* nota bene : double CRLF */
+  wSt=SSLSend(wBuffer);
+  if (wSt!=ZS_SUCCESS)
+    return wSt;
+
+  CurrentSize += pMailBody.ByteSize + 5 ;
+
+  /* attachments */
+
+  for (long wi=0; (wi < pAttachments.count())&&(wSt==ZS_SUCCESS);wi++)
+      wSt=smtpSendAttachement(pAttachments[wi]);
+
+  if (wSt!=ZS_SUCCESS)
+    return wSt;
+
+  /* end attachments */
+  wBuffer.sprintf("--%s--\r\n",MIMEBoundary);
+  wSt=SSLSend(wBuffer);
+  if (wSt!=ZS_SUCCESS)
+    return wSt;
+
+  wBuffer="\r\n.\r\n";
+  wSt=smtpSSLSendWithReply(wBuffer,250,wResponse);
+/*  if (wSt==ZS_IMAPWAITNEXT)
+    wSt=smtpSSLReadResponse(250);
+  if (wSt!=ZS_SUCCESS)
+    return wSt;*/
+  if ((wSt!=ZS_SUCCESS)&&(wSt!=ZS_IMAPWAITNEXT))
+    return wSt;
+
+  log("mail sent at <%s> with returned smtp status <%d> <%s>\n",
+      ZDateFull::currentDateTime().toLocaleFormatted().toCChar(),
+      wResponse,
+      decode_SmtpCode(wResponse));
+  return wSt;
+}//sendMimeMailMulti
+
+
+ZStatus
+ZSmtp::smtpSendAttachement(const uriString &pAttachmentFile)
+{
+  ZStatus wSt;
+  ZDataBuffer wReturn;
+  utf8String wBuffer;
+  int wResponse=0;
+
+  wBuffer.sprintf("--%s\r\n",MIMEBoundary);
+  wSt=SSLSend(wBuffer);
+  if (wSt!=ZS_SUCCESS)
+    return wSt;
+
+  wBuffer.sprintf("Content-Type: application/octet-stream \r\n"
+                  "Content-Transfer-Encoding: base64 \r\n"
+                  "Content-Disposition: attachment; \r\n"
+                  " filename=\"%s\"\r\n\r\n",                    /* nota bene : double CRLF */
+                  pAttachmentFile.getBasename().toCChar());
+
+  wSt=SSLSend(wBuffer);
+  if (wSt!=ZS_SUCCESS)
+    return wSt;
+
+  CurrentSize += 200 ;
+
+  ZDataBuffer wZDB;
+  wSt=pAttachmentFile.loadContent(wZDB);
+  if (wSt!=ZS_SUCCESS)  /* here must cancel mail send */
+    {
+    logError("Mail interruption by client. Mail reset transmitted.");
+    logError(ZException.formatFullUserMessage().toCChar());
+    wSt=smtpSSLSendWithReply("RSET\r\n",250,wResponse); /* send Reset to server to forget current mail */
+    return wSt;
+    }
+  wSt=wZDB.encryptB64();
+  if (wSt!=ZS_SUCCESS)  /* here must cancel mail send */
+    {
+    logError("Mail interruption by client. Mail reset transmitted.");
+    logError(ZException.formatFullUserMessage().toCChar());
+    wSt=smtpSSLSendWithReply("RSET\r\n",250,wResponse); /* send Reset to server to forget current mail */
+    return wSt;
+    }
+
+  wZDB.appendText("\r\n");
+
+  wSt=SSLSendHuge(wZDB); // routine updates CurrentSize
+//  if (wSt!=ZS_SUCCESS)
+//    return wSt;
+  return wSt;
+} // smtpSendAttachement
+
+
 /*
 smtp Lines
 
@@ -621,7 +1387,7 @@ void ZSmtp::smtpQuit(void)
 {
     if (isActive())
             {
-            smtpSSLSendInstruction("QUIT\r\n",250);
+            SSLSend("QUIT\r\n");
             /* dont care about the return status */
             zshutdown();
             ZSSLAbstract::cleanup_openssl();

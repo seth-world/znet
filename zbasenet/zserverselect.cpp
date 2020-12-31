@@ -1,8 +1,8 @@
 #ifndef ZSERVERSELECT_CPP
 #define ZSERVERSELECT_CPP
 
-#include <znet/zbasenet/zserverselect.h>
-//#include <znet/zbasenet/zclientsocket.h>
+#include <zbasenet/zserverselect.h>
+//#include <zbasenet/zclientsocket.h>
 #include <ztoolset/ztime.h>
 
 
@@ -14,9 +14,9 @@
 ZStatus
 ZServerSelect::handleNewConnection(void)
 {
-    if (__ZNETPERFORMANCE__)
+    if (PerfFlag)
             {
-            ServerPMS.AcceptClients++;
+            ServerPMS->AcceptClients++;
             }
 
     ZSocketSelect * wClientSocket = zaccept();
@@ -160,10 +160,10 @@ int         wSocketNb=0; // returned by select : number of file descriptors avai
         }
 
 
-    if (__ZNETPERFORMANCE__)
+    if (PerfFlag)
             {
-            wServer->ServerPMS.Start.getCurrentTime();
-            wServer->ServerPMS.TimerProcessing.start();
+            wServer->ServerPMS->Start.getCurrentTime();
+            wServer->ServerPMS->TimerProcessing.start();
             }
     if ((wSt=wServer->zlisten(wServer->MaxConnections))!=ZS_SUCCESS)
                                             return wSt;
@@ -190,12 +190,12 @@ int         wSocketNb=0; // returned by select : number of file descriptors avai
     memmove(&wFDset,&wServer->FDset,sizeof(wServer->FDset));
 
 
-    if (__ZNETPERFORMANCE__)
+    if (PerfFlag)
             {
-            wServer->ServerPMS.TimerProcessing.end();
-            wServer->ServerPMS.ProcessingTime +=wServer->ServerPMS.TimerProcessing.getDeltaTime();
+            wServer->ServerPMS->TimerProcessing.end();
+            wServer->ServerPMS->ProcessingTime +=wServer->ServerPMS->TimerProcessing.getDeltaTime();
 
-            wServer->ServerPMS.TimerIdle.start();
+            wServer->ServerPMS->TimerIdle.start();
             }
 
     wSocketNb = select((wServer->HighestFD + 1),
@@ -205,12 +205,12 @@ int         wSocketNb=0; // returned by select : number of file descriptors avai
                        &wSelectTimeout);  // time out for select has been set previously
 //    nullptr);  // no timeout for debug
 
-    if (__ZNETPERFORMANCE__)
+    if (PerfFlag)
             {
-            wServer->ServerPMS.TimerIdle.end();
-            wServer->ServerPMS.SelectWaitTime +=wServer->ServerPMS.TimerIdle.getDeltaTime();
+            wServer->ServerPMS->TimerIdle.end();
+            wServer->ServerPMS->SelectWaitTime +=wServer->ServerPMS->TimerIdle.getDeltaTime();
 
-            wServer->ServerPMS.TimerProcessing.start();
+            wServer->ServerPMS->TimerProcessing.start();
             }
 
 
@@ -520,7 +520,7 @@ char *ZServerSelect::getPMSreportAll(ZDataBuffer& pOutput)
                 wi,
                 (long)ClientThreads[wi]->get_Native_Handle());
         pOutput += wOutBuf;
-        ClientSockets[wi]->SocketPMS.getSocketReport(wOutput);
+        ClientSockets[wi]->SocketPMS->getSocketReport(wOutput);
         pOutput += wOutput;
     }
     return pOutput.DataChar;
@@ -553,7 +553,7 @@ ZServerSelect::getPMSreportClient(long pRank,ZDataBuffer& pOutput)
                 (long)ClientThreads[pRank]->get_Native_Handle());
 
     pOutput += wOutBuf;
-    ClientSockets[pRank]->SocketPMS.getSocketReport(wZDBOut);
+    ClientSockets[pRank]->SocketPMS->getSocketReport(wZDBOut);
     pOutput += wZDBOut;
     return pOutput.DataChar;
 

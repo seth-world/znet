@@ -243,6 +243,28 @@ X509* wCertificate;
     return wSt;
 }
 
+utf8String
+ZSSLAbstract::getSSLServerInformation()
+{
+  ZStatus wSt;
+  X509* wCertificate;
+  utf8String wReturn;
+  wReturn =
+      "-------- SSL server certificate-------------\n";
+  if ((wSt=getPeerCertificate(wCertificate))!=ZS_SUCCESS)
+    {
+    wReturn += "Cannot get server certificate.\n";
+    wReturn += ZException.formatFullUserMessage().toCChar();
+    return wReturn;
+    }
+  wReturn += ZSSL_displayCertificate(wCertificate);
+  wReturn.addsprintf(
+      "--------SSL Connection----------------------\n"
+      "Encryption type <%s>\n"
+      "--------------------------------------------\n",
+      SSL_get_cipher(SSLObject));
+  return wReturn;
+}
 
 
 ZStatus
@@ -253,13 +275,13 @@ ZSSLAbstract::getPeerCertificate(X509* &X509_Certificate)
 
     X509_Certificate = SSL_get_peer_certificate(SSLObject);	/* get the server's certificate */
     if (X509_Certificate==nullptr)
-    {
+      {
         ZException.setMessage(_GET_FUNCTION_NAME_,
                               ZS_SSLCERT,
                               Severity_Error,
                               " no certificate from peer or connection with peer is not established");
         return ZS_SSLCERT;
-    }
+      }
 
 
     return ZS_SUCCESS;
@@ -341,9 +363,15 @@ ZSSLAbstract::initHandShake(const int pSocketId)
 } // initHandShake
 #endif // __COMMENT__
 
+//ZStatus
+//ZSSLAbstract::initClientHandShake(const int pSocketId)
 ZStatus
-ZSSLAbstract::initClientHandShake(const int pSocketId)
+ZSSLAbstract::initClientHandShake(ZSocket* pSocket)
 {
+
+  Socket=pSocket;
+//  Socket->SocketPMS = Socket->SocketPMS;
+
   //----------initiating SSL handshaking ---------------------------
 
   SSLObject=SSL_new(Context);
@@ -357,7 +385,7 @@ ZSSLAbstract::initClientHandShake(const int pSocketId)
     return ZS_SSLINIT;
   }
 
-  int wRet=SSL_set_fd(SSLObject,pSocketId);
+  int wRet=SSL_set_fd(SSLObject,Socket->Fd);
 
 
   if (wRet==0)
@@ -382,7 +410,6 @@ ZSSLAbstract::initClientHandShake(const int pSocketId)
   }
   if (__ZNETVERBOSE__)
     printSSLServerInformation();
-
 
   //---------Here enter sequence for certificate validation---------------
 
@@ -454,9 +481,9 @@ ZSSLAbstract::_SSLread (void *pBuf,const ssize_t pSizeToRead,ssize_t &pSizeRead)
 {
 ZStatus wSt;
 char* wBuf=(char*)pBuf;
-    if (__ZNETPERFORMANCE__)
+    if (Socket->PerfFlag)
             {
-            SSLSocketPMS.Timer.start();
+            Socket->SocketPMS->Timer.start();
             }
     errno=0;
     pSizeRead= SSL_read(SSLObject,pBuf,pSizeToRead);
@@ -489,12 +516,12 @@ char* wBuf=(char*)pBuf;
             else
                 wSt= ZS_SUCCESS;
 ZSSLSocket_read_end:
-    if (__ZNETPERFORMANCE__)
+    if (Socket->PerfFlag)
             {
-            SSLSocketPMS.Timer.end();
-            SSLSocketPMS.ReadTime = SSLSocketPMS.Timer.getDeltaTime();
-            SSLSocketPMS.Read ++;
-            SSLSocketPMS.ReadSize += pSizeRead;
+            Socket->SocketPMS->Timer.end();
+            Socket->SocketPMS->ReadTime = Socket->SocketPMS->Timer.getDeltaTime();
+            Socket->SocketPMS->Read ++;
+            Socket->SocketPMS->ReadSize += pSizeRead;
             }
     return wSt;
 }// _SSLread
@@ -593,9 +620,9 @@ ZSSLAbstract::_SSLwrite (const void *pBuf, const ssize_t pSizeToWrite, ssize_t &
 const char* wBuf=(const char*)pBuf;
 
     ZStatus wSt;
-        if (__ZNETPERFORMANCE__)
+        if (Socket->PerfFlag)
                 {
-                SSLSocketPMS.Timer.start();
+                Socket->SocketPMS->Timer.start();
                 }
     pSizeWritten=0;
     errno=0;
@@ -612,13 +639,13 @@ const char* wBuf=(const char*)pBuf;
             }
         else
             wSt= ZS_SUCCESS;
-    if (__ZNETPERFORMANCE__)
+    if (Socket->PerfFlag)
             {
-            SSLSocketPMS.Timer.end();
-            SSLSocketPMS.WriteTime = SSLSocketPMS.Timer.getDeltaTime();
-            SSLSocketPMS.Write ++;
+            Socket->SocketPMS->Timer.end();
+            Socket->SocketPMS->WriteTime = Socket->SocketPMS->Timer.getDeltaTime();
+            Socket->SocketPMS->Write ++;
             if (pSizeWritten>0)
-                    SSLSocketPMS.WriteSize += pSizeWritten;
+                    Socket->SocketPMS->WriteSize += pSizeWritten;
             }
     return wSt;
 }// _SSLwrite

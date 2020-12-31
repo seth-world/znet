@@ -40,22 +40,16 @@ analyzeImapResponse(const ZDataBuffer &pBuffer,int &pSequenceNum,utfcodeString &
 
 ZStatus
 analyzeImapResponse(const utf8String &pBuffer,
-                    int &pSequenceNum,
-                    utfcodeString &pSequence,
-                    utfcodeString &pImapCode,
-                    utfmessageString &pImapMessage);
+                    utf8String &pSequence,
+                    utf8String &pImapCode,
+                    utf8String &pImapMessage);
 
 
-ZStatus
-analyzeSmtpResponse(const utf8String &pBuffer,
-    int &pSequenceNum,
-    utfcodeString &pSequence,
-    utfcodeString &pImapCode,
-    utfmessageString &pImapMessage);
 
 //ZStatus analyzeImapResponse(const char *pBuffer,int &pNum,char *pErrorCode,char *pErrorMessage);
-int
-getSequence (const char *pBuffer, utfcodeString &pSequence, char *&pPtrNext);
+//int getSequence (const char *pBuffer, utfcodeString &pSequence, char *&pPtrNext);
+const char*
+getSequence (utf8String& pBuffer, utf8String& pSequence);
 
 char* getSmtpError(char * pBuf);
 

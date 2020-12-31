@@ -19,6 +19,7 @@ public:
 
     void reset() {memset(this,0,sizeof(ZSocketPMS));}
     char* getSocketReport(ZDataBuffer &pOutput);
+    utf8String getSocketReport();
     void lineReport(FILE *pOutput);
     void report(FILE*pOutput=stdout);
 

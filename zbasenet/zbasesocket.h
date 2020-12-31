@@ -26,15 +26,6 @@
 
 typedef uint32_t  NetSize_type;
 
-/*
-ZStatus
-ZAuthenticate_base(ZDataBuffer &pUsername,ZDataBuffer &pPassword);
-
-#ifdef __USE_LDAP__
-ZStatus
-ZAuthenticate_LDAP(const char* pLDAPHostName,const int pLDAPPort,ZDataBuffer& pDomain,ZDataBuffer &pUsername,ZDataBuffer &pPassword);
-#endif // __USE_LDAP__
-*/
 
 /* Signals management
  --------------------

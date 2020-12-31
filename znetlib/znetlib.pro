@@ -1,5 +1,8 @@
-QT += core xml
-greaterThan(QT_MAJOR_VERSION, 4): QT += widgets
+#QT += core xml
+#greaterThan(QT_MAJOR_VERSION, 4): QT += widgets
+
+QT -= core
+QT -= gui
 
 TEMPLATE += lib
 CONFIG += c++17 shared dll
@@ -160,10 +163,13 @@ INCLUDEPATH +=  /usr/include/libxml2
 
 
 HEADERS += $$TOOLSET_ROOT/zconfig_general.h \
+    ../zbasenet/zconsolecommand.h \
+    ../zbasenet/zhost.h \
     ../zbasenet/zpresence.h \
     ../zconfig_network.h \
     ../zbasenet/znetcommon.h \
     ../zbasenet/znetexception.h \
+    ../zmail/zmailabstract.h \
     ../zmail/zsmtp.h \
     ../zrpc/zrpc.h \
 #    $$TOOLSET_NET/zbasenet/zserver.h \
@@ -192,6 +198,8 @@ HEADERS += $$TOOLSET_ROOT/zconfig_general.h \
 
 SOURCES +=    ../zrpc/zrpc.cpp \
 #    $$TOOLSET_NET/zbasenet/zserver.cpp \
+    ../zbasenet/zconsolecommand.cpp \
+    ../zbasenet/zhost.cpp \
     ../zbasenet/zpresence.cpp \
     ../zbasenet/zsocket.cpp \
     ../zbasenet/znetcommon.cpp \
@@ -212,6 +220,7 @@ SOURCES +=    ../zrpc/zrpc.cpp \
     ../zbasenet/zsslserverselect.cpp \
     ../zbasenet/zsslserversocket.cpp \
     ../zbasenet/zsslsocketselect.cpp \
+    ../zmail/zmailabstract.cpp \
     ../zmail/zmailcommon.cpp \
     ../zmail/zsmtp.cpp
 

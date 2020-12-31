@@ -7,7 +7,7 @@
 ZSSLClientSocket::ZSSLClientSocket(){}
 
 ZStatus
-ZSSLClientSocket::SSLclientSetup(utf8String &pAddress,
+ZSSLClientSocket::SSLclientSetup(const utf8String &pAddress,
                                  int pPort,
                                  int pFamily,
                                  bool pNonBlocking,
@@ -78,7 +78,7 @@ ssize_t wSizeWritten;
 //----------SSL handshaking initiation---------------------------
 
 
-    wSt= initClientHandShake(Fd);
+    wSt= initClientHandShake((ZSocket*)this);
     if (wSt!=ZS_SUCCESS)
       {
       zshutdown();
@@ -132,7 +132,7 @@ ZBaseSSLClientSocket::SSLclientConnect(const ZDataBuffer &pUsername,
   //----------SSL handshaking initiation---------------------------
 
 
-  wSt= initClientHandShake(Fd);
+  wSt= initClientHandShake((ZSocket*)this);
   if (wSt!=ZS_SUCCESS)
   {
     zshutdown();

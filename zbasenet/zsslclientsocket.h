@@ -38,7 +38,7 @@ public:
      * @param pWriteTimeout   idem for writing
      * @return a ZStatus
      */
-    ZStatus SSLclientSetup(utf8String &pAddress,
+    ZStatus SSLclientSetup(const utf8String &pAddress,
                            int pPort,
                            int pFamily=AF_UNSPEC,
                            bool pNonBlocking=false,

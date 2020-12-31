@@ -1,6 +1,6 @@
 #ifndef ZNETPMS_CPP
 #define ZNETPMS_CPP
-#include <znet/zbasenet/znetpms.h>
+#include <zbasenet/znetpms.h>
 #include <ztoolset/zdatabuffer.h>
 //======================== PMS ====================================
 
@@ -57,6 +57,47 @@ ZSocketPMS::getSocketReport(ZDataBuffer &pOutput)
     return pOutput.DataChar;
 }// getSocketReport
 
+utf8String
+ZSocketPMS::getSocketReport()
+{
+  utf8String wReturn;
+  ZTime wAvgRead , wAvgWait ,wAvgWrite;
+  utfdescString wWaitReadS,wReadS,wAvgReadS,wAvgWriteS;
+
+  long wRead = (Read==0)?1:Read;
+  long wWrite = (Write==0)?1:Write;
+
+  wAvgRead=ReadTime;
+
+  wAvgWait=WaitRead;
+  wAvgWrite= WriteTime;
+  wReturn.sprintf (
+      " Reads___________________________________________________\n"
+      " Number...............%ld\n"
+      " Total bytes read ....%ld\n"
+      " Average size.........%ld\n"
+      " Average Read time....%20s (precision microseconds)\n"
+      " Wait time for read...%20s (precision microseconds)\n"
+      " Average Wait time....%20s (precision microseconds)\n"
+      " Writes__________________________________________________\n"
+      " Number...............%ld\n"
+      " Total bytes written..%ld\n"
+      " Average size.........%ld\n"
+      " Average Write time...%20s (precision microseconds)\n",
+      (long)Read,
+      (long)ReadSize,
+      (long)(ReadSize/wRead),
+      wAvgRead.Average(Read).delaytoString((char*)wReadS.toCChar(),cst_desclen,ZDPT_Microseconds),
+      WaitRead.delaytoString((char*)wWaitReadS.toCChar(),cst_desclen,ZDPT_Microseconds),
+      wAvgWait.Average(wRead).delaytoString((char*)wAvgReadS.toCChar(),cst_desclen,ZDPT_Microseconds),
+      (long)Write,
+      (long)WriteSize,
+      (long)(WriteSize/wWrite),
+      wAvgWrite.Average(wWrite).delaytoString((char*)wAvgWriteS.toCChar(),cst_desclen,ZDPT_Microseconds)
+      );
+
+  return wReturn;
+}// getSocketReport
 void
 ZSocketPMS::lineReport(FILE* pOutput)
 {

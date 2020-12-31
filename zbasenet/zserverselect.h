@@ -1,9 +1,9 @@
 #ifndef ZSERVERSELECT_H
 #define ZSERVERSELECT_H
 
-#include <znet/zbasenet/zsocketselect.h>
-#include <znet/zbasenet/zserversocket.h>
-#include <znet/zbasenet/zserverselectabstract.h>
+#include <zbasenet/zsocketselect.h>
+#include <zbasenet/zserversocket.h>
+#include <zbasenet/zserverselectabstract.h>
 #include <zthread/zthread.h>
 
 

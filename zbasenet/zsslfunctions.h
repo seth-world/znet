@@ -40,6 +40,11 @@ int ZSSL_EVP_PKEY_get_type(EVP_PKEY *pkey);
 
 void ZSSL_printCertificate (X509 *pCertificate,FILE* pOutput=stdout);
 
+class utf8VaryingString;
+
+utf8VaryingString ZSSL_displayCertificate (X509 *pCertificate);
+
+
 void* ZSSL_loadCertStore( const char* wFile, const char *wCertPath );
 
 ZStatus ZSSL_verifyFromFile(const char* pCertFilename, const char* pCAFilename, const SSLFileFormat_type pFormat);

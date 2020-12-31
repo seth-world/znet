@@ -22,82 +22,45 @@ bool isnumericdigit(char *pBuf,int pSize)
     return true;
 }
 
+
 /** imap sequence "A0001 command..." */
-int
-getSequence (const char* pBuffer,utfcodeString& pSequence,char *&pPtrNext)
+const char*
+getSequence (utf8String &pBuffer, utf8String& pSequence)
 {
-    char wSeq[20];
+//  pSeqnum=0;
+    char wSeq[20];    
+    memset (wSeq,0,20);
+    pSequence.clear();
+    const char* pPtrNext;
+    char* wPtrOut=&wSeq[0];
 
-#ifdef __COMMENT__
-    char *ptrdeb =(char *) pBuffer;
-
-
-    char *ptr = strchr(ptrdeb,' ');
-
-
-    while ((ptr==ptrdeb)&&(*ptr!='\0'))
-            {
-            ptrdeb++;
-            ptr = strchr(ptrdeb,' ');
-            }
-
-
-
-    int wi = (int) (ptr-ptrdeb);
-
-    if (ptrdeb[wi] == '\0')         // if end of string
-                        {
-                        pOutPtrEnd=(char *)pBuffer;
-                        pSequence=-1;
-                        return -1;
-                        }
-    memmove(wSeq,ptrdeb,wi);
-    wSeq[wi]='\0';
-    if (pSequence!=nullptr)
-                {
-                memmove(pSequence,ptrdeb,wi);
-                pSequence[wi]='\0';
-                }
-
-    if (!isnumericdigit(wSeq) )
-                            {
-                            pOutPtrEnd=(char *)pBuffer;     // no sequence mentionned
-                            return -1;
-                            }
-    ptr++;
-    pOutPtrEnd=ptr;
-    return atoi(wSeq);
-#endif
-    char* wPtr=pPtrNext=(char *) pBuffer;
+    const char* wPtr=pPtrNext=(const char*) pBuffer.Data;
     /* find sequence delimiter i.e. space character from message beginning */
     size_t wj=0;
-    while ((wPtr[wj]!=0)&&(wPtr[wj]!=' '))
-      wj++;
-    if (wj==0)  /* empty */
-      {
-      pSequence[0]='\0';
-      return -1;
-      }
-    memmove(wSeq,pBuffer,wj);
-    wSeq[wj]='\0';
+    while ((*wPtr!=0)&&(*wPtr!=' '))
+      *wPtrOut++=*wPtr++;
+    *wPtrOut='\0';
     pSequence=wSeq;
-    pPtrNext = (char*)(pBuffer + wj + 1);
+
+/*
     int wd=0;
     if (!std::isdigit(wSeq[wd]))
       wd++;
-    if (!isnumericdigit(&wSeq[wd]))
-        return -1;
-    return atoi(&wSeq[wd]);
+    if (isnumericdigit(&wSeq[wd]))
+         pSeqnum= atoi(&wSeq[wd]);*/
+
+    return wPtr;
 }//getSequence
 
 /*
  *
  */
+/*
 ZStatus
 analyzeImapResponse(const ZDataBuffer &pBuffer,int &pSequenceNum,utfcodeString& pSequence,utfcodeString& pImapCode,utfmessageString&pImapMessage)
 {
   return analyzeImapResponse(utf8String(pBuffer.DataChar),pSequenceNum,pSequence,pImapCode,pImapMessage);
-}
+}*/
 /**
  * @brief analyzeImapResponse
  * @param pBuffer
@@ -117,16 +80,16 @@ analyzeImapResponse(const ZDataBuffer &pBuffer,int &pSequenceNum,utfcodeString& 
 
 /*
  C: a001 CAPABILITY
-               S: * CAPABILITY IMAP4rev1 STARTTLS LOGINDISABLED
-               S: a001 OK CAPABILITY completed
-               C: a002 STARTTLS
-               S: a002 OK Begin TLS negotiation now
-               <TLS negotiation, further commands are under [TLS] layer>
-               C: a003 CAPABILITY
-               S: * CAPABILITY IMAP4rev1 AUTH=PLAIN
-               S: a003 OK CAPABILITY completed
-               C: a004 LOGIN joe password
-               S: a004 OK LOGIN completed
+ S: * CAPABILITY IMAP4rev1 STARTTLS LOGINDISABLED
+ S: a001 OK CAPABILITY completed
+ C: a002 STARTTLS
+ S: a002 OK Begin TLS negotiation now
+ <TLS negotiation, further commands are under [TLS] layer>
+ C: a003 CAPABILITY
+ S: * CAPABILITY IMAP4rev1 AUTH=PLAIN
+ S: a003 OK CAPABILITY completed
+ C: a004 LOGIN joe password
+ S: a004 OK LOGIN completed
 */
 
 void
@@ -148,6 +111,7 @@ getImapKeyAndMsg(const char* pBuffer,utfcodeString& pImapCode,utfmessageString&p
   pImapMessage = wPtr;
   return;
 }
+
 void
 getKeyWord(const char*pBuffer,utfcodeString& pKeyword,const char*pPtrNext)
 {
@@ -182,13 +146,13 @@ getSequence(const char*pBuffer,int& pSequenceNum,utfcodeString& pSequence,const 
     pSequence = pBuffer;
   pPtrNext = wPtr1;
 }
+#ifdef __COMMENT__
 /** RFC 3501  see https://tools.ietf.org/html/rfc3501#section-2.2 */
 ZStatus
 analyzeImapResponse(const utf8String &pBuffer,
-                    int &pSequenceNum,
-                    utfcodeString& pSequence,
-                    utfcodeString& pImapCode,
-                    utfmessageString&pImapMessage)
+                    utf8String &pSequence,
+                    utf8String &pImapCode,
+                    utf8String &pImapMessage)
 {
 
 char *wPtr;
@@ -196,7 +160,6 @@ int wS , wS2;
     pSequence.clear();
     pImapCode.clear();
     pImapMessage.clear();
-    pSequenceNum=-1;
 /*  server response : <* KEYWORD message>  no sequence number in response
 
     KEYWORD  <OK>
@@ -279,7 +242,7 @@ int wS , wS2;
 
     return (ZS_IMAP_INVPARAM);
 } // analyzeImapResponse
-
+#endif//__COMMENT__
 
 
 char* getImapError(char * pBuf)
@@ -310,16 +273,6 @@ char wBuf [500];
 
     sprintf (wBuf,"received smtp error code <%d>. see http://www.serversmtp.com/en/smtp-error for explaination ",Err);
     return(wBuf);
-}
-ZStatus
-analyzeSmtpResponse(const utf8String &pBuffer,
-    int &pSequenceNum,
-    utfcodeString &pSequence,
-    utfcodeString &pImapCode,
-    utfmessageString &pImapMessage)
-{
-
-
 }
 
 

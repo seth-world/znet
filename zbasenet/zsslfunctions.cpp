@@ -3,6 +3,7 @@
 #include <zbasenet/znetexception.h>
 #include <zbasenet/zsslfunctions.h>
 #include <openssl/x509.h>
+#include <ztoolset/zutfstrings.h>
 
 #ifdef __USE_SSL__
 
@@ -110,7 +111,27 @@ char *line;
     free(line);							/* free the malloc'ed string */
     return;
 }
+utf8VaryingString ZSSL_displayCertificate(X509 *pCertificate)
+{
+  char *line;
 
+  if (pCertificate==nullptr)
+  {
+    return ("*** No certificate mentionned ***");
+  }
+  utf8String wReturn;
+
+  line = X509_NAME_oneline(X509_get_subject_name(pCertificate), 0, 0);
+
+  wReturn.sprintf("Server certificates:\n"
+                  "Subject %s\n",line);
+  free(line);							/* free the malloc'ed string */
+  line = X509_NAME_oneline(X509_get_issuer_name(pCertificate), 0, 0);
+
+  wReturn.addsprintf("Issuer: %s\n", line);
+  free(line);							/* free the malloc'ed string */
+  return wReturn;
+}
 
 void* ZSSL_loadCertStore( const char* wFile, const char *wCertPath )
 {

@@ -278,6 +278,17 @@ ZSocket::setNonBlocking(bool pOption)
 #endif//__USE_LINUX__
 } //setNonBlocking
 
+void
+ZSocket::setSocketPerformance(bool pOnOff)
+{
+  PerfFlag=pOnOff;
+  if (PerfFlag)
+    {
+      if (SocketPMS==nullptr)
+        SocketPMS = new ZSocketPMS;
+    }
+}
+
 
 #ifdef __USE_LINUX__
 
@@ -371,10 +382,11 @@ ZStatus
 ZSocket::_read (void *pBuf,const ssize_t pSizeToRead,ssize_t &pSizeRead)
 {
 ZStatus wSt;
-    if (__ZNETPERFORMANCE__)
-            {
-            SocketPMS.Timer.start();
-            }
+    if (PerfFlag)
+          {
+          if (SocketPMS)
+            SocketPMS->Timer.start();
+          }
     while (true)
     {
     errno=0;
@@ -414,13 +426,16 @@ ZStatus wSt;
     break;
     }// while true
 //ZSocket_read_end:
-    if (__ZNETPERFORMANCE__)
+    if (PerfFlag)
+      {
+      if (SocketPMS)
             {
-            SocketPMS.Timer.end();
-            SocketPMS.ReadTime += SocketPMS.Timer.getDeltaTime();
-            SocketPMS.Read ++;
-            SocketPMS.ReadSize += pSizeRead;
+                  SocketPMS->Timer.end();
+                  SocketPMS->ReadTime += SocketPMS->Timer.getDeltaTime();
+                  SocketPMS->Read ++;
+                  SocketPMS->ReadSize += pSizeRead;
             }
+      }
     return wSt;
 }// _read
 
@@ -466,10 +481,11 @@ ZStatus
 ZSocket::_write (const void *pBuf, const ssize_t pSizeToWrite, ssize_t &pSizeWritten)
 {
 ZStatus wSt;
-    if (__ZNETPERFORMANCE__)
-            {
-            SocketPMS.Timer.start();
-            }
+    if (PerfFlag)
+        {
+        if (SocketPMS)
+            SocketPMS->Timer.start();
+        }
     pSizeWritten=0;
 
     while (true)
@@ -515,14 +531,17 @@ ZStatus wSt;
     break;
     }// while true
 
-    if (__ZNETPERFORMANCE__)
-            {
-            SocketPMS.Timer.end();
-            SocketPMS.WriteTime += SocketPMS.Timer.getDeltaTime();
-            SocketPMS.Write ++;
+    if (PerfFlag)
+        {
+        if (SocketPMS)
+          {
+            SocketPMS->Timer.end();
+            SocketPMS->WriteTime += SocketPMS->Timer.getDeltaTime();
+            SocketPMS->Write ++;
             if (pSizeWritten>0)
-                    SocketPMS.WriteSize += pSizeWritten;
-            }
+                    SocketPMS->WriteSize += pSizeWritten;
+          }
+        }
     return wSt;
 
 }// _write

@@ -1,10 +1,10 @@
 #ifndef ZSSLSERVERSELECT_CPP
 #define ZSSLSERVERSELECT_CPP
 
-#include <znet/zbasenet/zsslexception.h>
+#include <zbasenet/zsslexception.h>
 
-#include <znet/zbasenet/zsslserverselect.h>
-#include <znet/zbasenet/zsslclientsocket.h>
+#include <zbasenet/zsslserverselect.h>
+#include <zbasenet/zsslclientsocket.h>
 
 using namespace zbs;
 
@@ -183,18 +183,28 @@ ZStatus wSt;
  *  pClientFunction and pAuthenticate are undifferentiated function that may manage either base connection or SSL connections
  * within its base object _ClientSocketType zread() zwrite() and zclose()
  *
- * @param pCertFilename
- * @param pKeyFilename
- * @param pCertPath
- * @param pKeyPath
- * @param pPort
- * @param pFamily
- * @param pAuthType
- * @param pUserFunction
- * @param pAuthenticate
- * @param pMaxConnections
- * @param pReadTimeout
- * @param pWriteTimeout
+ * @param pCertFilename Certificate file name
+ * @param pKeyFilename  Key file name
+ * @param pCertPath   path to certificate file
+ * @param pKeyPath    path to key file
+ * @param pPort       Listening port
+ * @param pFamily     Type of socket : AF_ANY, AF_INET, AF_INET6
+ * @param pAuthType   defines authentication process :
+ *                    could be system standard (ZAUT_Base), LDAP (ZAUT_LDAP) -> pAuthenticate is nullptr and disguarded
+ *                    Application specific (ZAUT_Specific: in this case, pAuthenticate routine must exist)
+ *                    No authentication (ZAUT_Noauthentication) -> pAuthenticate is nullptr and disguarded
+ * @param pUserFunction Mandatory static routine address that will manage application part of client connection.
+ * @param pAuthenticate Application specific authentication routine.<b>
+ *                      Must be nullptr is authentication is standard (either system ; ZAUT_Base or LDAP : ZAUT_LDAP) and must exist if ap
+ * @param pMaxConnections Maximum number of allowed connections. If -1, then set to default system value : SOMAXCONN
+ * @param pSelectTimeout mandatory Timeout in seconds for select to wait for sockets to be ready for input operation.
+ *                       When this timeout is exhausted, server thread will process its event queue.
+ *                       Defaulted to (see zconfig_network.h)__SERVERSELECTTIMEOUT_MILLISECONDS__. It cannot be set to -1.
+ * @param pNonBlocking   NonBlocking flag for created client socket.
+ *                                  - true : created client sockets will be non blocking.
+ *                                  - false : created client sockets will be blocking (default).
+ * @param pReadTimeout   Timeout for reading client socket in milliseconds. Defaulted to (see zconfig_network.h)__SERVERREADTIMEOUT_MILLISECONDS__. -1 means infinite wait.
+ * @param pWriteTimeout  Timeout for writing client socket in milliseconds. Defaulted to (see zconfig_network.h)__SERVERWRITETIMEOUT_MILLISECONDS__. -1 means infinite wait.
  * @return
  */
 ZStatus
@@ -206,10 +216,11 @@ ZSSLServerSelect::SSLserverSetup(const char *pCertFilename,
                               int pFamily,
                               ZAuthMethod_type pAuthType,
                               ZServerSelectAbstract<ZSSLSocketSelect,ZSSLServerSocket>::ZClient_Functor pUserFunction,
-                                 userClientCancelRoutine pClientCancelRoutine,
+                              clientCancelCallback pClientCancelRoutine,
                               ZServerSelectAbstract<ZSSLSocketSelect,ZSSLServerSocket>::ZAuth_Functor pAuthenticate,
                               const int pMaxConnections,
                               const int pSelectTimeout,
+                              bool      pNonBlocking,
                               const int pReadTimeout,
                               const int pWriteTimeout)
 {
@@ -224,6 +235,7 @@ ZStatus wSt;
                                                                            pAuthenticate,
                                                                            pMaxConnections,
                                                                            pSelectTimeout,
+                                                                           pNonBlocking,
                                                                            pReadTimeout,
                                                                            pWriteTimeout);
 
@@ -331,11 +343,12 @@ int         wSocketNb=0; // returned by select : number of file descriptors avai
         }
 
 
-    if (__ZNETPERFORMANCE__)
+    if ((wServer->PerfFlag)&& (wServer->ServerPMS))
             {
-            wServer->ServerPMS.Start.getCurrentTime();
-            wServer->ServerPMS.TimerProcessing.start();
+            wServer->ServerPMS->Start.getCurrentTime();
+            wServer->ServerPMS->TimerProcessing.start();
             }
+
     if ((wSt=wServer->zlisten(wServer->MaxConnections))!=ZS_SUCCESS)
                                             return wSt;
     FD_ZERO(&wServer->FDset);     // initialize FDset to zero using select macro
@@ -361,12 +374,12 @@ int         wSocketNb=0; // returned by select : number of file descriptors avai
     memmove(&wFDset,&wServer->FDset,sizeof(wServer->FDset));
 
 
-    if (__ZNETPERFORMANCE__)
+    if (wServer->PerfFlag && wServer->ServerPMS)
             {
-            wServer->ServerPMS.TimerProcessing.end();
-            wServer->ServerPMS.ProcessingTime +=wServer->ServerPMS.TimerProcessing.getDeltaTime();
+            wServer->ServerPMS->TimerProcessing.end();
+            wServer->ServerPMS->ProcessingTime +=wServer->ServerPMS->TimerProcessing.getDeltaTime();
 
-            wServer->ServerPMS.TimerIdle.start();
+            wServer->ServerPMS->TimerIdle.start();
             }
 
     wSocketNb = select((wServer->HighestFD + 1),
@@ -376,12 +389,12 @@ int         wSocketNb=0; // returned by select : number of file descriptors avai
                        &wSelectTimeout);  // time out for select has been set previously
 //    nullptr);  // no timeout for debug
 
-    if (__ZNETPERFORMANCE__)
+    if (wServer->PerfFlag && wServer->ServerPMS)
             {
-            wServer->ServerPMS.TimerIdle.end();
-            wServer->ServerPMS.SelectWaitTime +=wServer->ServerPMS.TimerIdle.getDeltaTime();
+            wServer->ServerPMS->TimerIdle.end();
+            wServer->ServerPMS->SelectWaitTime +=wServer->ServerPMS->TimerIdle.getDeltaTime();
 
-            wServer->ServerPMS.TimerProcessing.start();
+            wServer->ServerPMS->TimerProcessing.start();
             }
 
 
@@ -466,9 +479,9 @@ ZSSLServerSelect::run_mainProcess(void)
 ZStatus
 ZSSLServerSelect::handleNewConnection(void)
 {
-    if (__ZNETPERFORMANCE__)
+    if (PerfFlag)
             {
-            ServerPMS.AcceptClients++;
+            ServerPMS->AcceptClients++;
             }
 
     ZSSLSocketSelect * wClientSocket = zaccept();

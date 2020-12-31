@@ -2,8 +2,8 @@
 #define ZSSLSERVERSOCKET_CPP
 
 
-#include <znet/zbasenet/zsslserversocket.h>
-#include <znet/zbasenet/zsslexception.h>
+#include <zbasenet/zsslserversocket.h>
+#include <zbasenet/zsslexception.h>
 
 ZSSLSocketSelect*
 ZSSLServerSocket::zaccept(void)

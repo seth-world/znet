@@ -1,8 +1,8 @@
 #ifndef ZSOCKETSELECT_CPP
 #define ZSOCKETSELECT_CPP
 
-#include <znet/zbasenet/zsocketselect.h>
-#include <znet/zbasenet/zserverselect.h>
+#include <zbasenet/zsocketselect.h>
+#include <zbasenet/zserverselect.h>
 
 //==================ZSocketSelect======================
 ZSocketSelect::ZSocketSelect() {}
@@ -17,16 +17,20 @@ ZStatus wSt;
  *      - an event has been queued
 
 */
-    if (__ZNETPERFORMANCE__)
-            {
-            SocketPMS.Timer.start();
-            }
+    if (PerfFlag)
+        {
+        if (SocketPMS)
+            SocketPMS->Timer.start();
+        }
     Thread->setDormant();
-    if (__ZNETPERFORMANCE__)
-            {
-            SocketPMS.Timer.end();
-            SocketPMS.WaitRead +=SocketPMS.Timer.getDeltaTime();
-            }
+    if (PerfFlag)
+        {
+        if (SocketPMS)
+          {
+            SocketPMS->Timer.end();
+            SocketPMS->WaitRead +=SocketPMS->Timer.getDeltaTime();
+          }
+        }
 // before anything, treat any event that may have been queued in ZThread
 
     wSt= Thread->processEventQueue();

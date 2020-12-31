@@ -1,7 +1,7 @@
 #ifndef ZSERVERSOCKET_H
 #define ZSERVERSOCKET_H
 
-#include <znet/zbasenet/zsocketselect.h>
+#include <zbasenet/zsocketselect.h>
 #include <sys/socket.h>
 #include <netdb.h>
 

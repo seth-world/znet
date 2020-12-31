@@ -14,12 +14,12 @@ class ZClientSocket : public ZSocket
 public:
   typedef ZSocket _Base;
   ZClientSocket();
-  ZStatus clientSetup(utf8String &pAddress,
-      int pPort,
-      int pFamily=AF_INET,
-      bool pBlocking=false,
-      const long pReadTimeout=__CLIENTREADTIMEOUT_MILLISECONDS__,
-      const long pWriteTimeout=__CLIENTWRITETIMEOUT_MILLISECONDS__);
+  ZStatus clientSetup(const utf8String &pAddress,
+                      int pPort,
+                      int pFamily=AF_INET,
+                      bool pBlocking=false,
+                      const long pReadTimeout=__CLIENTREADTIMEOUT_MILLISECONDS__,
+                      const long pWriteTimeout=__CLIENTWRITETIMEOUT_MILLISECONDS__);
 
 
   ZStatus clientSetup(const utf8_t*pAddress,

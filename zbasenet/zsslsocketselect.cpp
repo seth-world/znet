@@ -14,15 +14,15 @@ ZStatus wSt;
  *      - an event has been queued
 
 */
-    if (__ZNETPERFORMANCE__)
+    if (PerfFlag)
             {
-            SSLSocketPMS.Timer.start();
+            Socket->SocketPMS->Timer.start();
             }
     Thread->setDormant();
-    if (__ZNETPERFORMANCE__)
+    if (PerfFlag)
             {
-            SSLSocketPMS.Timer.end();
-            SSLSocketPMS.WaitRead +=SSLSocketPMS.Timer.getDeltaTime();
+            Socket->SocketPMS->Timer.end();
+            Socket->SocketPMS->WaitRead +=Socket->SocketPMS->Timer.getDeltaTime();
             }
 
 // before anything, treat any event that may have been queued in ZThread
