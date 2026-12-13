@@ -28,7 +28,7 @@ ZMailAbstract::~ZMailAbstract()
     fclose(SmtpLog);
 }
 
-ZStatus ZMailAbstract::setup(const utf8String &pHostName,
+ZStatus ZMailAbstract::setup(const utf8VaryingString &pHostName,
     int pZSMOP,
     int pPort,
     const char *pLogFile,
@@ -103,10 +103,10 @@ ZStatus ZMailAbstract::SSLConnect(const SSLFileFormat_type pFormat)
 }//SSLConnect
 
 
-ZStatus ZMailAbstract::SSLSend(const utf8String& pCommand)
+ZStatus ZMailAbstract::SSLSend(const utf8VaryingString& pCommand)
 {
   ssize_t wSizeWritten;
-  utf8String wBuffer;
+  utf8VaryingString wBuffer;
 
   logClient(pCommand.toCChar());
   ZStatus wSt=_SSLwrite(pCommand.Data,pCommand.ByteSize-1,wSizeWritten);
@@ -124,7 +124,7 @@ ZStatus ZMailAbstract::SSLSendHugeByChunks(ZDataBuffer& pContent)
   ssize_t wRemainToBeSent;
   size_t wSent=0;
   size_t wChunkSize= ChunkSize==-1?pContent.Size:(size_t)ChunkSize;
-  utf8String wBuffer;
+  utf8VaryingString wBuffer;
   ZStatus wSt;
 
   ZDataBuffer wZDB;
@@ -165,7 +165,7 @@ ZStatus ZMailAbstract::SSLSendHuge(ZDataBuffer& pContent)
   ssize_t wSizeWritten;
   ssize_t wRemainToBeSent;
   size_t wSent=0;
-  utf8String wBuffer;
+  utf8VaryingString wBuffer;
   ZStatus wSt;
 
   ZDataBuffer wZDB;
@@ -206,13 +206,13 @@ ZStatus ZMailAbstract::openLog(const char* pLogname)
   {
     fprintf(stderr,"ZSmtp::openLog-E-IVLOGFIL Cannot open log file <%s>.SmtpMessage loggin disabled.\n",pLogname);
     ZSMOP &= ~ZSMOP_LOG;
+    return ZS_ERROPEN;
   }
-  else
-  {
-    fprintf(SmtpLog,"ZSmtp::start starting smtp session at <%s>\n",ZDateFull::currentDateTime().toLocaleFormatted().toCChar());
-    fprintf(SmtpLog," Performance tracking is %s\n",PerformanceTrack?"activated":"disabled");
-    ZSMOP |= ZSMOP_LOG;
-  }
+
+  fprintf(SmtpLog,"ZSmtp::start starting smtp session at <%s>\n",ZDateFull::currentDateTime().toFormatted().toCChar());
+  fprintf(SmtpLog," Performance tracking is %s\n",PerformanceTrack?"activated":"disabled");
+  ZSMOP |= ZSMOP_LOG;
+  return ZS_SUCCESS;
 }
 
 void ZMailAbstract::setPerformanceTracking (bool pPerf)
@@ -232,7 +232,7 @@ void ZMailAbstract::displayPerformanceReport(FILE*pOutput)
 {
   ZDataBuffer wZDB;
   int wWritten;
-  utf8String wReport = ZSocket::SocketPMS->getSocketReport();
+  utf8VaryingString wReport = ZSocket::SocketPMS->getSocketReport();
   fwrite(wReport.toCChar(),wReport.ByteSize,1, pOutput);
 }
 

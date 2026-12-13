@@ -14,14 +14,14 @@ class ZSSLServerSocket : public ZSSLAbstract, protected ZServerSocket
  public:
 
    ZSSLServerSocket() {}
-   ~ZSSLServerSocket() {if (isActive()) zclose();}
+   ~ZSSLServerSocket() {if (isActive()) zshutdown();}
    ZStatus createServerContext(void) { return ZSSLAbstract::createServerContext(); }
 
 
    ZStatus zlisten(int pMaxConnections) {return ZServerSocket::zlisten(pMaxConnections);}
    ZSSLSocketSelect* zaccept(void);
 
-   ZStatus zclose(void) {ZSSLAbstract::cleanup_openssl();return ZServerSocket::zclose();}
+   ZStatus zclose(ZaiErrors* pErrorLog) {ZSSLAbstract::cleanup_openssl();return ZServerSocket::zclose(pErrorLog);}
    ZStatus zshutdown(void) {ZSSLAbstract::cleanup_openssl();return ZServerSocket::zshutdown(); }
 
 };

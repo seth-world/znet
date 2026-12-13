@@ -2,7 +2,104 @@
 #define ZNETPMS_CPP
 #include <zbasenet/znetpms.h>
 #include <ztoolset/zdatabuffer.h>
+#include <zcontent/zcontentcommon/urffield.h>
+#include "ztypenet.h"
+#include "ztoolset/zstatus.h"
+
+#include "ztoolset/ztime.h"
+
 //======================== PMS ====================================
+
+void
+ZSocketPMS::_export(ZDataBuffer& pURFData)
+{
+  ZDataBuffer wReturn;
+    size_t wSize = sizeof(ssize_t)* 7;
+  uint8_t* wPtr=wReturn.extendBZero(wSize);
+  _exportAtomicPtr<ssize_t>(Read,wPtr);
+  _exportAtomicPtr<ssize_t>(ReadSize,wPtr);
+  _exportAtomicPtr<ssize_t>(Write,wPtr);
+  _exportAtomicPtr<ssize_t>(WriteSize,wPtr);
+  _exportAtomicPtr<ssize_t>(Read,wPtr);
+  _exportAtomicPtr<ssize_t>(Read,wPtr);
+  _exportAtomicPtr<ssize_t>(Read,wPtr);
+  WaitRead._export(wReturn);
+  ReadTime._export(wReturn);
+  WriteTime._export(wReturn);
+  Start._export(wReturn);
+
+  return ;
+}//_export
+
+/*
+void
+ZSocketPMS::_export(ZDataBuffer& pZDB)
+{
+
+    _exportAtomic<ssize_t>(Read,pZDB);
+    _exportAtomic<ssize_t>(ReadSize,pZDB);
+    _exportAtomic<ssize_t>(Write,pZDB);
+    _exportAtomic<ssize_t>(WriteSize,pZDB);
+    _exportAtomic<ssize_t>(Read,pZDB);
+    _exportAtomic<ssize_t>(Read,pZDB);
+    _exportAtomic<ssize_t>(Read,pZDB);
+    WaitRead._export(pZDB);
+    ReadTime._export(pZDB);
+    WriteTime._export(pZDB);
+    Start._export(pZDB);
+
+}//_export
+*/
+const unsigned char*
+ZSocketPMS::_import(const unsigned char* &pPtrIn)
+{
+
+  _importAtomic<ssize_t>(Read,pPtrIn);
+  _importAtomic<ssize_t>(ReadSize,pPtrIn);
+  _importAtomic<ssize_t>(Write,pPtrIn);
+  _importAtomic<ssize_t>(WriteSize,pPtrIn);
+  _importAtomic<ssize_t>(Read,pPtrIn);
+  _importAtomic<ssize_t>(Read,pPtrIn);
+  _importAtomic<ssize_t>(Read,pPtrIn);
+  WaitRead._import(pPtrIn);
+  ReadTime._import(pPtrIn);
+  WriteTime._import(pPtrIn);
+  Start._import(pPtrIn);
+  return pPtrIn;
+}//_import
+
+size_t ZSocketPMS::getURFSize()
+{
+    size_t wSize= (sizeof(ssize_t)+1)* 7;  /* natural signed format : plus one byte */
+    wSize += WaitRead.getURFSize();
+    wSize += ReadTime.getURFSize();
+    wSize += WriteTime.getURFSize();
+    wSize += Start.getURFSize();
+    return wSize;
+}
+
+void ZSocketPMS::_exportURF(ZDataBuffer & pURFData,ZaiErrors* pErrorLog)
+{
+    uint8_t* wURFPtr = pURFData.extendBZero(getURFSize());
+    uint8_t* wURFPtrEnd = wURFPtr + getURFSize();
+
+    _exportAtomicPtr<ZTypeBase>(ZType_CSocketPMS,wURFPtr);
+
+    URFexportAtomic_Ptr<ssize_t>(Read,wURFPtr,wURFPtrEnd);
+    URFexportAtomic_Ptr<ssize_t>(Read,wURFPtr,wURFPtrEnd);
+    _export(pURFData);
+}
+
+ZStatus  ZSocketPMS::_importURF(const uint8_t*& pURFPtr,const uint8_t* pPtrEnd,ZaiErrors* pErrorLog)
+{
+    ZStatus wSt= URFsearchNextZType_Ptr(pURFPtr,pPtrEnd,ZType_CSocketPMS,pErrorLog);
+    if (isZStatusErrored(wSt))
+        return wSt;
+    pURFPtr += sizeof(ZTypeBase);
+    _import(pURFPtr);
+    return wSt;
+}
+
 
 void
 ZSocketPMS::report(FILE*pOutput)
@@ -17,7 +114,7 @@ ZSocketPMS::getSocketReport(ZDataBuffer &pOutput)
 {
     char wBuf[cst_outbuf];
     ZTime wAvgRead , wAvgWait ,wAvgWrite;
-    utfdescString wWaitReadS,wReadS,wAvgReadS,wAvgWriteS;
+    utf8VaryingString wWaitReadS,wReadS,wAvgReadS,wAvgWriteS;
 /*      wT.Nanoseconds((long long)(ReadTime.toNanoseconds()/Read));
     wT1.Nanoseconds((long long)(WaitRead.toNanoseconds()/Read));
     wT2.Nanoseconds((long long)(WriteTime.toNanoseconds()/Write));
@@ -54,15 +151,15 @@ ZSocketPMS::getSocketReport(ZDataBuffer &pOutput)
              wAvgWrite.Average(wWrite).delaytoString((char*)wAvgWriteS.toCChar(),cst_desclen,ZDPT_Microseconds)
              );
     pOutput = wBuf;
-    return pOutput.DataChar;
+    return (char*)pOutput.Data;
 }// getSocketReport
 
-utf8String
+utf8VaryingString
 ZSocketPMS::getSocketReport()
 {
-  utf8String wReturn;
+  utf8VaryingString wReturn;
   ZTime wAvgRead , wAvgWait ,wAvgWrite;
-  utfdescString wWaitReadS,wReadS,wAvgReadS,wAvgWriteS;
+  utf8VaryingString wWaitReadS,wReadS,wAvgReadS,wAvgWriteS;
 
   long wRead = (Read==0)?1:Read;
   long wWrite = (Write==0)?1:Write;
@@ -103,7 +200,7 @@ ZSocketPMS::lineReport(FILE* pOutput)
 {
 
     ZTime wAvgRead , wAvgWait ,wAvgWrite;
-    utfdescString wWaitReadS,wReadS,wAvgReadS,wAvgWriteS;
+    utf8VaryingString wWaitReadS,wReadS,wAvgReadS,wAvgWriteS;
 
     wAvgRead=ReadTime;
 
@@ -158,22 +255,62 @@ char*
 ZServerPMS::getServerReport(ZDataBuffer& pOutput)
 {
     char wOutbuf[cst_outbuf+1];
-    utfdescString wZTime, wZWait , wZProcess;
+    utf8VaryingString wZTime, wZWait , wZProcess;
     snprintf (wOutbuf,cst_outbuf,
              " ____________________________________________\n"
              " Performance collection started at...%s\n"
              " Accepted client connections.........%ld (cumulated)\n"
              " Processing time.....................%20s (precision=microseconds)\n"
              " Idle time  (wait for select)........%20s (precision=microseconds)\n",
-              Start.toString((char*)wZTime.content,cst_desclen),
+             Start.toString().toString(),
              (long)AcceptClients,
-             ProcessingTime.delaytoString((char*)wZProcess.content,cst_desclen,ZDPT_Microseconds),
-             SelectWaitTime.delaytoString((char*)wZWait.content,cst_desclen,ZDPT_Microseconds)
-
+             ProcessingTime.delaytoString(ZDPT_Microseconds).toString(),
+             WaitTime.delaytoString(ZDPT_Microseconds).toString()
              );
     pOutput=wOutbuf;
-    return pOutput.DataChar;
+    return (char*)pOutput.Data;
 }//getServerReport
+
+
+size_t ZServerPMS::getURFSize()
+{
+    size_t wSize = sizeof(ZTypeBase);
+    wSize += sizeof(ZTypeBase) + sizeof (ssize_t);
+    wSize += WaitTime.getURFSize();
+    wSize += ProcessingTime.getURFSize();
+    wSize += Start.getURFSize();
+
+}
+void ZServerPMS::_exportURF(ZDataBuffer & pURFData,ZaiErrors* pErrorLog)
+{
+    uint8_t* wURFPtr = pURFData.extendBZero(getURFSize());
+    uint8_t* wURFPtrEnd = wURFPtr + getURFSize();
+
+    _exportAtomicPtr<ZTypeBase>(ZType_CServerPMS,wURFPtr);
+
+    URFexportAtomic_Ptr<ssize_t>(AcceptClients,wURFPtr,wURFPtrEnd);
+    WaitTime._exportURF(pURFData);
+    ProcessingTime._exportURF(pURFData);
+    Start._exportURF(pURFData);
+}
+
+ZStatus  ZServerPMS::_importURF(const uint8_t*& pURFPtr,const uint8_t* pPtrEnd,ZaiErrors* pErrorLog)
+{
+    ZStatus wSt= URFsearchNextZType_Ptr(pURFPtr,pPtrEnd,ZType_CServerPMS,pErrorLog);
+    if (isZStatusErrored(wSt))
+        return wSt;
+    pURFPtr += sizeof(ZTypeBase);
+
+    _importAtomic<ssize_t>(AcceptClients,pURFPtr);
+
+    WaitTime._importURF(pURFPtr,pErrorLog);
+    ProcessingTime._importURF(pURFPtr,pErrorLog);
+    Start._importURF(pURFPtr,pErrorLog);
+
+    return ZS_SUCCESS;
+}
+
+
 
 #endif // ZNETPMS_CPP
 

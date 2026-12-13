@@ -243,12 +243,12 @@ X509* wCertificate;
     return wSt;
 }
 
-utf8String
+utf8VaryingString
 ZSSLAbstract::getSSLServerInformation()
 {
   ZStatus wSt;
   X509* wCertificate;
-  utf8String wReturn;
+  utf8VaryingString wReturn;
   wReturn =
       "-------- SSL server certificate-------------\n";
   if ((wSt=getPeerCertificate(wCertificate))!=ZS_SUCCESS)
@@ -508,7 +508,7 @@ char* wBuf=(char*)pBuf;
                     fprintf(stdout,
                             "%s>>error reading SSL socket <%s>\n",
                             _GET_FUNCTION_NAME_,
-                            ZException.getLastComplement().toString());
+                            ZException.getLastComplement().toCChar());
                 }
             pSizeRead=0;
             wSt= ZS_SSLREADERR;
@@ -554,7 +554,7 @@ ZStatus wSt;
 
 }// ZSSLread
 ZStatus
-ZSSLAbstract::zbaseread (utf8String &pBuffer)
+ZSSLAbstract::zbaseread (utf8VaryingString &pBuffer)
 {
   ssize_t wBufferSize=0, wSizeRead=0;
   ZStatus wSt;
@@ -595,7 +595,7 @@ ZSSLAbstract::zread (ZDataBuffer &pBuffer,size_t pSizeToRead)
 }// ZSSLread
 
 ZStatus
-ZSSLAbstract::zread (utf8String &pBuffer,size_t pSizeToRead)
+ZSSLAbstract::zread (utf8VaryingString &pBuffer,size_t pSizeToRead)
 {
   ssize_t  wSizeRead=0;
   ZStatus wSt;
@@ -670,7 +670,7 @@ ZStatus wSt;
 
 }//ZSSLwrite
 ZStatus
-ZSSLAbstract::zbasewrite (const utf8String &pBuffer)
+ZSSLAbstract::zbasewrite (const utf8VaryingString &pBuffer)
 {
   ssize_t wSizeWritten;
   ZStatus wSt;
@@ -691,7 +691,7 @@ ZSSLAbstract::zwrite (const ZDataBuffer &pBuffer, ssize_t &pSizeWritten)
 }//ZSSLwrite
 
 ZStatus
-ZSSLAbstract::zwrite (const utf8String &pBuffer, ssize_t &pSizeWritten)
+ZSSLAbstract::zwrite (const utf8VaryingString &pBuffer, ssize_t &pSizeWritten)
 {
 //  ZStatus wSt;
 //  size_t wSize=utfStrlen<utf8_t>(pBuffer.Data);
@@ -700,7 +700,7 @@ ZSSLAbstract::zwrite (const utf8String &pBuffer, ssize_t &pSizeWritten)
 }//ZSSLwrite
 
 //----------Authentication routines---------------------------
-
+#ifdef __UNUSED__
 /**
  * @brief ZAuthenticate_baseSSL Server base authentication via an SSL client Socket.
  *
@@ -741,7 +741,7 @@ ZNetException wNetException;
         fprintf(stdout,
                 "%s>> got username <%s>\n",
                 _GET_FUNCTION_NAME_,
-                wUserName.DataChar);
+                wUserName.Data);
         }
 
 /*    wNetException.clear();
@@ -760,7 +760,7 @@ ZNetException wNetException;
         fprintf(stdout,
                 "%s>> got password <%s>\n",
                 _GET_FUNCTION_NAME_,
-                wPassword.DataChar);
+                wPassword.Data);
         }
 /*    wNetException.clear();
     wNetException.Status = ZS_SUCCESS;
@@ -782,7 +782,7 @@ ZNetException wNetException;
         wNetException.setMessage(ZS_SUCCESS,
                                  Severity_Error,
                                  "User <%s>> successful authentication",
-                                 wUserName.DataChar);
+                                 wUserName.Data);
         wNetException.Status = ZS_SUCCESS;
     }
     wReturn.setData(&wNetException,sizeof(wNetException));
@@ -791,11 +791,12 @@ ZNetException wNetException;
                 wSt=wNetException.Status;
     return wSt;
 } // ZAuthenticate_baseS
+#endif // __UNUSED__
 
 #ifdef __USE_LDAP__
 #include <ldap.h>
 /*
- *  see zconfig.h for ldap parameters
+ *  see config/zconfig_network.h for ldap parameters
  */
 #ifndef __LDAP_PORT__
 #define __LDAP_PORT__       LDAP_PORT
@@ -844,7 +845,7 @@ char* wLDAPHostName=nullptr;
         fprintf(stdout,
                 "%s>> got domain <%s>\n",
                 _GET_FUNCTION_NAME_,
-                wDomain.DataChar);
+                wDomain.Data);
         }
 
     if ((wSt=pSocket->ZSSLread(wUserName))!=ZS_SUCCESS)
@@ -854,7 +855,7 @@ char* wLDAPHostName=nullptr;
         fprintf(stdout,
                 "%s>> got username <%s>\n",
                 _GET_FUNCTION_NAME_,
-                wUserName.DataChar);
+                wUserName.Data);
         }
     if ((wSt=pSocket->ZSSLread(wPassword))!=ZS_SUCCESS)
                     return wSt;
@@ -863,7 +864,7 @@ char* wLDAPHostName=nullptr;
         fprintf(stdout,
                 "%s>> got password <%s>\n",
                 _GET_FUNCTION_NAME_,
-                wPassword.DataChar);
+                wPassword.Data);
         }
 
     wLDAPHostName = (char*)__LDAP_HOSTNAME__ ;

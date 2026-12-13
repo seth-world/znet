@@ -1,8 +1,8 @@
 #ifndef ZSOCKETSELECT_CPP
 #define ZSOCKETSELECT_CPP
 
-#include <zbasenet/zsocketselect.h>
-#include <zbasenet/zserverselect.h>
+#include "zbasenet/zsocketselect.h"
+#include "zbasenet/zserverselect.h"
 
 //==================ZSocketSelect======================
 ZSocketSelect::ZSocketSelect() {}
@@ -38,7 +38,7 @@ ZStatus wSt;
     if (wSt!=ZS_SUCCESS)
                 return wSt;
 
-    return _Base::zread(pBuffer);   // then effectively read the socket
+    return _Base::zbaseread(pBuffer);   // then effectively read the socket
 }
 
 ZStatus

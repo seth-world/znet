@@ -24,7 +24,7 @@ ZSSLServerSocket::zaccept(void)
                                      Severity_Error,
                                      "Cannot initiate SSL handshaking with client (SSL_set_fd)");
               wSSLClientSocket->zshutdown();
-              if (ZVerbose)
+              if (BaseParameters->VerboseNet())
                       ZException.printLastUserMessage();
               return nullptr;
 //                ZException.Thread_exit_abort();
@@ -36,13 +36,13 @@ ZSSLServerSocket::zaccept(void)
                                    Severity_Error,
                                    "Cannot initiate SSL handshaking with client (SSL_accept)");
             wSSLClientSocket->zshutdown();
-            if (ZVerbose)
+            if (BaseParameters->VerboseNet())
                     ZException.printLastUserMessage();
             return nullptr;
 //                ZException.Thread_exit_abort();
                 }
 
-        if (ZVerbose)
+        if (BaseParameters->VerboseNet())
                 fprintf(stdout,"%s>> SSL Thread successfully negociated SSL handshaking\n"
                         "Authenticating..\n",_GET_FUNCTION_NAME_);
 

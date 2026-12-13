@@ -5,7 +5,7 @@
 
 #include <openssl/ssl.h>
 #include <openssl/err.h>
-#include <ztoolset/zutfstrings.h>
+#include <ztoolset/utfvaryingstring.h>
 
 static bool SSLErrorMessages = false;
 
@@ -30,27 +30,26 @@ ZExceptionBase* getZExceptionBaseSSLError(const char *pModule,
     wEB->Complement.clear();
 
     wEB->Error =  ERR_get_error();
-    ssize_t wRemain = cst_exceptionlen;
+//    ssize_t wRemain = cst_exceptionlen;
     ssize_t wOffset = 0;
-    utfdescString wMsg;
+    utf8VaryingString wMsg;
     while (wEB->Error!=0)
     {
-        ERR_error_string_n(wEB->Error,(char*)wMsg.content,wRemain);
-        wRemain = wRemain- wMsg.size() ;
-        wOffset = wOffset+ wMsg.size();
-        wEB->Complement += wMsg.toCChar();
+        wMsg.allocateUnitsBZero(201);
+        ERR_error_string_n(wEB->Error,(char*)wMsg.Data,200);
+        wEB->Complement += wMsg ;
 
         wEB->Error =  ERR_get_error();
         if (wEB->Error!=0)
             wEB->Complement += "\n";
     }
-    wEB->Message.vsprintf_char (pFormat, arglist);
+    wEB->Message.vsnprintf (cst_messagelen, pFormat, arglist);
     if (wEB->Complement.isEmpty())
     {
         wEB->Complement="<no BIO error>";
     }
     if (wEB->Error==0x1408A0C1)
-        wEB->Complement.addV<char>("\n Probably a problem with certificate files or private key files");
+        wEB->Complement.add("\n Probably a problem with certificate files or private key files");
     return wEB;
 }//getZExceptionBaseSSLError
 

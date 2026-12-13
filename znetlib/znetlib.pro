@@ -1,11 +1,16 @@
 #QT += core xml
 #greaterThan(QT_MAJOR_VERSION, 4): QT += widgets
 
-QT -= core
+QT += core
 QT -= gui
 
 TEMPLATE += lib
 CONFIG += c++17 shared dll
+
+#CONFIG += USE_SMTP
+
+#CONFIG += USE_LDAP
+
 TARGET = libznet.so
 DEFINES += ZNET_LIBRARY
 
@@ -71,8 +76,9 @@ LIBS += -ldl  -lstdc++
 #libldap static
 #unix:LIBS += /usr/lib/x86_64-linux-gnu/libldap.a
 #libldap dynamic
+USE_LDAP {
 unix:LIBS += -lldap
-
+}
 # if using libxml++  (version 2.6)
 #LIBS +=/usr/lib/libxml++-2.6.a
 
@@ -128,10 +134,11 @@ LIBS += -lcrypto -lcrypt
 #in any cases and should remain after lssl
 #QMAKE_LFLAGS += -lcrypto -lcrypt
 
-
+INCLUDEPATH += /usr/include
 
 INCLUDEPATH += \
                 $$TOOLSET_ROOT \
+                $$TOOLSET_BASE \
                 $$TOOLSET_INCLUDE \
                 $$TOOLSET_INC_ZBASE  \
                 $$TOOLSET_NET
@@ -152,6 +159,7 @@ INCLUDEPATH += \
 
 # if using libxml2
 INCLUDEPATH +=  /usr/include/libxml2
+                $$(TOOLSET_ROOT)
 
 # if using libxml++ (version 2.6)  : uncomment
 #-----------------------------------
@@ -161,68 +169,145 @@ INCLUDEPATH +=  /usr/include/libxml2
 #                /usr/include/glibmm-2.4 \
 #                /usr/lib/x86_64-linux-gnu/glibmm-2.4/include
 
-
-HEADERS += $$TOOLSET_ROOT/zconfig_general.h \
-    ../zbasenet/zconsolecommand.h \
-    ../zbasenet/zhost.h \
-    ../zbasenet/zpresence.h \
-    ../zconfig_network.h \
-    ../zbasenet/znetcommon.h \
-    ../zbasenet/znetexception.h \
-    ../zmail/zmailabstract.h \
-    ../zmail/zsmtp.h \
-    ../zrpc/zrpc.h \
-#    $$TOOLSET_NET/zbasenet/zserver.h \
-    ../zbasenet/zsocket.h \
-#    $$TOOLSET_NET/zbasenet/zsslntsocket.h \
-    ../zbasenet/zsslclientsocket.h \
-    ../zbasenet/zbasesocket.h \
-    ../zbasenet/zclientsocket.h \
-    ../zbasenet/znetauthenticate.h \
-    ../zbasenet/znetpms.h \
-    ../zbasenet/zserver.h \
-    ../zbasenet/zserverselect.h \
-    ../zbasenet/zserverselectabstract.h \
-    ../zbasenet/zserversocket.h \
-    ../zbasenet/zsocketselect.h \
-    ../zbasenet/zsslabstract.h \
-    ../zbasenet/zsslexception.h \
-    ../zbasenet/zsslfunctions.h \
-    ../zbasenet/zsslserverselect.h \
-    ../zbasenet/zsslserversocket.h \
-    ../zbasenet/zsslsocketselect.h \
+HEADERS += $$(HOME)/$$(TOOLSET_ROOT)/zconfig_general.h \
+    ../../config/zconfig_network.h  \
+    ../zbasenet/authid.h \
+    ../zbasenet/zauthorizations.h \
+    ../zbasenet/zclientinfo.h \
+    ../zbasenet/zconsoleclient.h \
+    ../zbasenet/zconsolecommand.h   \
+    ../zbasenet/zconsoleepoll.h     \
+    ../zbasenet/zhost.h             \
+    ../zbasenet/znetserver.h        \
+    ../zbasenet/zpresence.h         \
+    ../zbasenet/ztypenet.h \
+    ../zconfig_network.h            \
+    ../zbasenet/znetcommon.h        \
+    ../zbasenet/znetexception.h     \
+    ../zmail/zmailabstract.h        \
+    ../zrpc/zrpc.h                  \
+    ../zbasenet/zsocket.h           \
+    ../zbasenet/zbasesocket.h       \
+    ../zbasenet/zclientsocket.h     \
+    ../zbasenet/znetauthenticate.h  \
+    ../zbasenet/znetpms.h           \
+    ../zbasenet/zserversocket.h     \
+    ../zbasenet/zserverepoll.h      \
+    ../zbasenet/zserverepollabstract.h \
+\
+    ../zmail/zmailabstract.h          \
     ../zmail/zmailcommon.h
 
 
 
 
-SOURCES +=    ../zrpc/zrpc.cpp \
-#    $$TOOLSET_NET/zbasenet/zserver.cpp \
-    ../zbasenet/zconsolecommand.cpp \
-    ../zbasenet/zhost.cpp \
-    ../zbasenet/zpresence.cpp \
-    ../zbasenet/zsocket.cpp \
-    ../zbasenet/znetcommon.cpp \
+
+SOURCES +=    ../zrpc/zrpc.cpp          \
+    ../zbasenet/authid.cpp \
+    ../zbasenet/zauthorizations.cpp \
+    ../zbasenet/zclientinfo.cpp \
+    ../zbasenet/zconsoleclient.cpp \
+    ../zbasenet/zconsolecommand.cpp     \
+    ../zbasenet/zconsoleepoll.cpp       \
+    ../zbasenet/zhost.cpp               \
+    ../zbasenet/znetserver.cpp          \
+    ../zbasenet/zpresence.cpp           \
+    ../zbasenet/zsocket.cpp             \
+    ../zbasenet/znetcommon.cpp          \
+    ../zbasenet/zclientsocket.cpp       \
+    ../zbasenet/znetexception.cpp       \
+    ../zbasenet/zbasesocket.cpp         \
+    ../zbasenet/znetauthenticate.cpp    \
+    ../zbasenet/znetpms.cpp             \
+    ../zbasenet/zserverepoll.cpp        \
+    ../zbasenet/zserversocket.cpp       \
     ../zbasenet/zsslabstract.cpp \
-    ../zbasenet/zsslfunctions.cpp \
-    ../zbasenet/zclientsocket.cpp \
-    ../zbasenet/zsslclientsocket.cpp \
-    ../zbasenet/znetexception.cpp \
-    ../zbasenet/zbasesocket.cpp \
-    ../zbasenet/znetauthenticate.cpp \
-    ../zbasenet/znetpms.cpp \
-    ../zbasenet/zserver.cpp \
-    ../zbasenet/zserverselect.cpp \
-    ../zbasenet/zserverselectbase.cpp \
-    ../zbasenet/zserversocket.cpp \
-    ../zbasenet/zsocketselect.cpp \
-    ../zbasenet/zsslexception.cpp \
-    ../zbasenet/zsslserverselect.cpp \
-    ../zbasenet/zsslserversocket.cpp \
-    ../zbasenet/zsslsocketselect.cpp \
-    ../zmail/zmailabstract.cpp \
-    ../zmail/zmailcommon.cpp \
-    ../zmail/zsmtp.cpp
+    \
+    ../zmail/zmailabstract.cpp          \
+    ../zmail/zmailcommon.cpp
+
+
+HEADERS_OLD += $$(HOME)/$$(TOOLSET_ROOT)/zconfig_general.h \
+    ../../config/zconfig_network.h  \
+    ../zbasenet/zconsolecommand.h   \
+    ../zbasenet/zconsoleepoll.h     \
+#    ../zbasenet/zconsole.h          \
+#    ../zbasenet/zserverselectabstract.h \
+#    ../zbasenet/zsslconsole.h       \
+    ../zbasenet/zhost.h             \
+    ../zbasenet/znetserver.h        \
+    ../zbasenet/zpresence.h         \
+#    ../zbasenet/zsslserverselectabstract.h \
+#    ../zbasenet/zsslserverepoll.h \
+    ../zconfig_network.h            \
+    ../zbasenet/znetcommon.h        \
+    ../zbasenet/znetexception.h     \
+    ../zmail/zmailabstract.h        \
+    ../zrpc/zrpc.h                  \
+    ../zbasenet/zsocket.h           \
+    ../zbasenet/zbasesocket.h       \
+    ../zbasenet/zclientsocket.h     \
+    ../zbasenet/znetauthenticate.h  \
+    ../zbasenet/znetpms.h           \
+##    ../zbasenet/zserverselect.h     \
+##    ../zbasenet/zserverselectabstract.h \
+    ../zbasenet/zserversocket.h     \
+    ../zbasenet/zsocketselect.h     \
+    ../zbasenet/zserverepoll.h      \
+    ../zbasenet/zserverepollabstract.h \
+#    ../zbasenet/zsslclientsocket.h  \
+#    ../zbasenet/zsslabstract.h      \
+#    ../zbasenet/zsslexception.h     \
+#    ../zbasenet/zsslfunctions.h     \
+##    ../zbasenet/zsslserverselect.h  \
+#    ../zbasenet/zsslserversocket.h  \
+#    ../zbasenet/zsslsocketselect.h  \
+\
+    ../zmail/zmailabstract.h          \
+    ../zmail/zmailcommon.h
+
+
+
+SOURCES_OLD +=    ../zrpc/zrpc.cpp \
+#    $$TOOLSET_NET/zbasenet/zserver.cpp \
+    ../zbasenet/zconsolecommand.cpp     \
+    ../zbasenet/zconsoleepoll.cpp            \
+#    ../zbasenet/zsslconsole.cpp         \
+    ../zbasenet/zhost.cpp               \
+    ../zbasenet/znetserver.cpp          \
+    ../zbasenet/zpresence.cpp           \
+    ../zbasenet/zsocket.cpp             \
+    ../zbasenet/znetcommon.cpp          \
+    ../zbasenet/zclientsocket.cpp       \
+    ../zbasenet/znetexception.cpp       \
+    ../zbasenet/zbasesocket.cpp         \
+    ../zbasenet/znetauthenticate.cpp    \
+    ../zbasenet/znetpms.cpp             \
+#    ../zbasenet/zserverselectbase.cpp   \
+#    ../zbasenet/zserverselect.cpp       \
+    ../zbasenet/zserverepoll.cpp        \
+    ../zbasenet/zserversocket.cpp       \
+    ../zbasenet/zsocketselect.cpp       \
+    \
+#    ../zbasenet/zsslclientsocket.cpp    \
+#    ../zbasenet/zsslabstract.cpp        \
+#    ../zbasenet/zsslfunctions.cpp       \
+#    ../zbasenet/zsslexception.cpp       \
+##    ../zbasenet/zsslserverselect.cpp    \
+#    ../zbasenet/zsslserverepoll.cpp \
+#    ../zbasenet/zsslserversocket.cpp    \
+#    ../zbasenet/zsslsocketselect.cpp    \
+    \
+    ../zmail/zmailabstract.cpp          \
+    ../zmail/zmailcommon.cpp
+
+
+USE_SMTP {
+    HEADERS += ../zmail/zsmtp.h
+
+    SOURCES += ../zmail/zsmtp.cpp
+}
+
 
 #SUBDIRS += \
 #    ../zbaselib_test/zbselib_test.pro

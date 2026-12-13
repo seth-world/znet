@@ -72,34 +72,39 @@ This option is supported on Windows 7, Windows Server 2008 R2, and later.
  * @return a ZStatus set to ZS_SUCCESS if OK or ZS_READERROR in case of IO error (ZException is positionned)
  */
 ZStatus
-ZBaseSocket::zread (ZDataBuffer &pBuffer)
+ZBaseSocket::zbaseread (ZDataBuffer &pBuffer, ZaiErrors *pErrorLog)
 {
 ssize_t wBufferSize=0, wSizeRead=0;
 size_t wSizeCum;
 ZStatus wSt=ZS_READTIMEOUT;
 
 /* zbase protocol says : first transmit size of data to be read (wBufferSize) - then transmit data */
-    wSt=_read(&wBufferSize,sizeof(wBufferSize), wSizeRead);
+    wSt=_read(&wBufferSize,sizeof(wBufferSize), wSizeRead,pErrorLog);
 
-    if (wSt==ZS_SOCKISCLOSED)
-            {
+    if (wSt==ZS_SOCKISCLOSED) {
+        pErrorLog->createZException(_GET_FUNCTION_NAME_,
+                                    ZS_SOCKISCLOSED,
+                                    Severity_Error,
+                                    "Remote host closed the connection while trying to read from him");
+        /*
             ZException.setMessage(_GET_FUNCTION_NAME_,
                                   ZS_SOCKISCLOSED,
                                   Severity_Error,
                                   "Remote host closed the connection while trying to read from him");
+
             if (__ZNETVERBOSE__)
                 {
                  fprintf(stdout,
                          "%s>> eof(ZS_SOCKISCLOSED) found while reading from socket\n",_GET_FUNCTION_NAME_);
-                }
-            }
+        */
+    } // if (wSt==ZS_SOCKISCLOSED)
 
     if (wSt!=ZS_SUCCESS)
                 return wSt;
 
     wSizeCum= wBufferSize;
     pBuffer.allocate(wBufferSize);
-    wSt=_read(pBuffer.Data,pBuffer.Size,wSizeRead);
+    wSt=_read(pBuffer.Data,pBuffer.Size,wSizeRead,pErrorLog);
     if (wSt!=ZS_SUCCESS)
       return wSt;
     if (wSizeRead==wBufferSize)
@@ -108,7 +113,7 @@ ZStatus wSt=ZS_READTIMEOUT;
     pBuffer.truncate(wSizeRead);
     ZDataBuffer wP;
     wP.allocate(wSizeCum);
-    wSt=_read(wP.Data,wP.Size, wSizeRead);
+    wSt=_read(wP.Data,wP.Size, wSizeRead,pErrorLog);
     while ((wSt==ZS_SUCCESS)&&(wSizeCum > 0))
     {
       wSizeCum-=wSizeRead;
@@ -117,13 +122,13 @@ ZStatus wSt=ZS_READTIMEOUT;
       if (wSizeCum <=0)
         break;
       wP.allocate(wSizeCum);
-      wSt=_read(wP.Data,wP.Size, wSizeRead);
+      wSt=_read(wP.Data,wP.Size, wSizeRead,pErrorLog);
     }
     return wSt;
 }// zread
 
 ZStatus
-ZBaseSocket::zread (utf8String &pBuffer)
+ZBaseSocket::zbaseread (utf8VaryingString &pBuffer,ZaiErrors* pErrorLog)
 {
   NetSize_type wNetSize;
   ssize_t wBufferSize=0, wSizeRead=0;
@@ -131,22 +136,22 @@ ZBaseSocket::zread (utf8String &pBuffer)
   ZStatus wSt=ZS_READTIMEOUT;
 
   /* zbase protocol says : first transmit size of data to be read (wBufferSize) - then transmit data */
-  wSt=_read(&wNetSize,sizeof(NetSize_type), wSizeRead);
+  wSt=_read(&wNetSize,sizeof(NetSize_type), wSizeRead,pErrorLog);
   if (wSt!=ZS_SUCCESS)
     return wSt;
 
   wSizeCum=wBufferSize = ntohl(wNetSize);
   pBuffer.allocateBytes(wBufferSize);
-  wSt=_read(pBuffer.Data,pBuffer.ByteSize,wSizeRead);
+  wSt=_read(pBuffer.Data,pBuffer.ByteSize,wSizeRead,pErrorLog);
   if (wSt!=ZS_SUCCESS)
     return wSt;
   if (wSizeRead==wBufferSize)
     return wSt;
   wSizeCum -= wSizeRead;
   pBuffer.truncate(wSizeRead);
-  utf8String wP;
+  utf8VaryingString wP;
   wP.allocateBytes(wSizeCum);
-  wSt=_read(wP.Data,wP.ByteSize, wSizeRead);
+  wSt=_read(wP.Data,wP.ByteSize, wSizeRead,pErrorLog);
   while ((wSt==ZS_SUCCESS)&&(wSizeCum > 0))
   {
     wSizeCum-=wSizeRead;
@@ -155,7 +160,7 @@ ZBaseSocket::zread (utf8String &pBuffer)
     if (wSizeCum <=0)
       break;
     wP.allocateBytes(wSizeCum);
-    wSt=_read(wP.Data,wP.ByteSize, wSizeRead);
+    wSt=_read(wP.Data,wP.ByteSize, wSizeRead,pErrorLog);
   }
   return wSt;
 }// zread
@@ -163,7 +168,7 @@ ZBaseSocket::zread (utf8String &pBuffer)
 
 
 /**
- * @brief ZBaseSocket::zwrite writes a ZDataBuffer content to a socket
+ * @brief ZBaseSocket::zbasewrite writes a ZDataBuffer content to a socket according zbase protocol
  * first the size is sent  (ssize_t)
  * then ZDataBuffer full content
  * Data is always prefixed with size of following data
@@ -171,7 +176,7 @@ ZBaseSocket::zread (utf8String &pBuffer)
  * @return  a ZStatus set to ZS_SUCCESS if OK or ZS_WRITEERROR in case of IO error or if size written does not match size to write
  */
 ZStatus
-ZBaseSocket::zwrite (const ZDataBuffer &pBuffer)
+ZBaseSocket::zbasewrite (const ZDataBuffer &pBuffer,ZaiErrors* pErrorLog)
 {
 ssize_t wSizeWritten;
 NetSize_type wNetSize;
@@ -179,11 +184,37 @@ ZStatus wSt=ZS_WRITETIMEOUT;
 
     wNetSize=htonl((NetSize_type) pBuffer.Size);
 
-    wSt=_write(&wNetSize,sizeof(NetSize_type),wSizeWritten);
+    wSt=_write(&wNetSize,sizeof(NetSize_type),wSizeWritten,pErrorLog);
 
     if (wSt!=ZS_SUCCESS)
             return wSt;
-    return _write(pBuffer.Data,pBuffer.Size,wSizeWritten);
+    return _write(pBuffer.Data,pBuffer.Size,wSizeWritten,pErrorLog);
+
+}//zwrite
+
+
+/**
+ * @brief ZBaseSocket::zwrite writes an utf8VaryingString content to a socket according zbase protocol
+ * first the size is sent  (ssize_t)
+ * then ZDataBuffer full content
+ * Data is always prefixed with size of following data
+ * @param pBuffer
+ * @return  a ZStatus set to ZS_SUCCESS if OK or ZS_WRITEERROR in case of IO error or if size written does not match size to write
+ */
+ZStatus
+ZBaseSocket::zbasewrite (const utf8VaryingString &pBuffer, ZaiErrors *pErrorLog)
+{
+  ssize_t wSizeWritten;
+  NetSize_type wNetSize;
+  ZStatus wSt=ZS_WRITETIMEOUT;
+
+  wNetSize=htonl((NetSize_type) pBuffer.ByteSize);
+
+  wSt=_write(&wNetSize,sizeof(NetSize_type),wSizeWritten,pErrorLog);
+
+  if (wSt!=ZS_SUCCESS)
+    return wSt;
+  return _write(pBuffer.Data,pBuffer.ByteSize,wSizeWritten,pErrorLog);
 
 }//zwrite
 

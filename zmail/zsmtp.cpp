@@ -231,7 +231,7 @@ const char* decode_SmtpCode(int pResponse)
 ZStatus ZSmtp::smtpSSLReadResponse( const int pExpected,int& pResponse)
 {
   const ssize_t wSizeToRead=1024;
-  utfcodeString pResponseCode;
+  utf8VaryingString pResponseCode;
 
   ServerResponse.allocateBytes(wSizeToRead);
   ZStatus wSt=ZSSLAbstract::zread(ServerResponse,wSizeToRead);
@@ -281,10 +281,10 @@ ZStatus ZSmtp::smtpSSLReadResponse( const int pExpected,int& pResponse)
 
 
 
-void ZSmtp::analyzeEHLO(utf8String& pResponse)
+void ZSmtp::analyzeEHLO(utf8VaryingString& pResponse)
 {
   /* extract server ip address */
-  utf8String wServerAddress;
+  utf8VaryingString wServerAddress;
   utf8_t* wPtr2;
   size_t wServerMaxSize=0;
 
@@ -333,7 +333,7 @@ void ZSmtp::analyzeEHLO(utf8String& pResponse)
     return;
 }
 
-ZStatus ZSmtp::smtpSSLSendWithReply(const utf8String& pCommand, const int pExpected,int& pResponse)
+ZStatus ZSmtp::smtpSSLSendWithReply(const utf8VaryingString& pCommand, const int pExpected,int& pResponse)
 {
   ssize_t wSizeWritten;
 //  fprintf(stdout,"Sending>>%s\n",pCommand.toCChar());
@@ -353,10 +353,10 @@ ZStatus ZSmtp::smtpSSLSendWithReply(const utf8String& pCommand, const int pExpec
 }//SSLSendInstruction
 
 
-ZStatus ZSmtp::smtpSendInstruction(const utf8String& pCommand, const int pExpected)
+ZStatus ZSmtp::smtpSendInstruction(const utf8VaryingString& pCommand, const int pExpected)
 {
   ssize_t wSizeWritten;
-  utf8String wBuffer;
+  utf8VaryingString wBuffer;
   const ssize_t wSizeToRead=1024;
 
 //  ZStatus wSt=_SSLwrite(pCommand.Data,pCommand.ByteSize-1,wSizeWritten);
@@ -438,13 +438,13 @@ S:"334"
  * @return
  */
 ZStatus
-ZSmtp::smtpSSLAuthenticate(const utf8String &pUsername,
-    const utf8String &pPassword,
+ZSmtp::smtpSSLAuthenticate(const utf8VaryingString &pUsername,
+    const utf8VaryingString &pPassword,
     const SSLFileFormat_type pFormat)
 {
   ZStatus wSt;
   ZDataBuffer wReturn;
-  utf8String wU8Buffer,wU8Pass,wU8Return;
+  utf8VaryingString wU8Buffer,wU8Pass,wU8Return;
   int wResponse=0;
 
 #ifdef __COMMENT__
@@ -579,7 +579,7 @@ void ZSmtp::displayPerformanceReport(FILE*pOutput)
 {
   ZDataBuffer wZDB;
   int wWritten;
-  utf8String wReport = ZSocket::SocketPMS->getSocketReport();
+  utf8VaryingString wReport = ZSocket::SocketPMS->getSocketReport();
   fwrite(wReport.toCChar(),wReport.ByteSize,1, pOutput);
 }
 
@@ -623,7 +623,7 @@ void ZSmtp::log(const char* pMessage,...)
   fflush(SmtpLog);
 }
 /*
-ZStatus ZSmtp::setup(const utf8String &pHostName,
+ZStatus ZSmtp::setup(const utf8VaryingString &pHostName,
     int pPort,
     bool pNonBlocking,
     int pTimeout)
@@ -636,7 +636,7 @@ ZStatus ZSmtp::setup(const utf8String &pHostName,
   return ZSSLAbstract::createTLSClientContext();
 }
 */
-ZStatus ZSmtp::setup(const utf8String &pHostName,
+ZStatus ZSmtp::setup(const utf8VaryingString &pHostName,
                     int pZSMOP,
                     int pPort,
                     const char *pLogFile,
@@ -697,15 +697,15 @@ S:"250"
 */
 #include <stdarg.h>
 
-ZStatus ZSmtp::sendSimpleMail(utf8String &pMailBody,
-                        const utf8String &pSubject,
-                        const utf8String &pFrom,
-                        const utf8String &pTo)
+ZStatus ZSmtp::sendSimpleMail(utf8VaryingString &pMailBody,
+                        const utf8VaryingString &pSubject,
+                        const utf8VaryingString &pFrom,
+                        const utf8VaryingString &pTo)
 {
 
   ZStatus wSt;
   ZDataBuffer wReturn;
-  utf8String wBuffer;
+  utf8VaryingString wBuffer;
   int wResponse=0;
 
   TotalSize = pMailBody.ByteSize;
@@ -745,7 +745,7 @@ ZStatus ZSmtp::sendSimpleMail(utf8String &pMailBody,
   if (wSt==ZS_SUCCESS)
       CurrentSize += pMailBody.ByteSize;
   log("mail sent at <%s> with returned smtp status <%d> <%s> ZStatus <%s>\n",
-      ZDateFull::currentDateTime().toLocaleFormatted().toCChar(),
+      ZDateFull::currentDateTime().toFormatted().toCChar(),
       wResponse,
       decode_SmtpCode(wResponse),
       decode_ZStatus(wSt));
@@ -787,16 +787,16 @@ CRLF.CRLF
 */
 
 ZStatus
-ZSmtp::sendMimeMail(const utf8String &pFrom,
-                    const utf8String &pTo,
-                    const utf8String &pSubject,
-                    const utf8String &pMailBody,
+ZSmtp::sendMimeMail(const utf8VaryingString &pFrom,
+                    const utf8VaryingString &pTo,
+                    const utf8VaryingString &pSubject,
+                    const utf8VaryingString &pMailBody,
                     const uriString* pAttachmentFile,
                     int     pOptions)
 {
   ZStatus wSt;
   ZDataBuffer wReturn;
-  utf8String wBuffer;
+  utf8VaryingString wBuffer;
   int wResponse=0;
 /* before sending : an evaluation of mail size must be done :
  * attachment file size (test if exist fimail sent atrst, then get its size)
@@ -912,7 +912,7 @@ ZSmtp::sendMimeMail(const utf8String &pFrom,
   wSt=smtpSSLSendWithReply(wBuffer,250,wResponse);
 
   log("mail sent at <%s> with returned smtp status <%d> <%s> ZStatus <%s>\n",
-      ZDateFull::currentDateTime().toLocaleFormatted().toCChar(),
+      ZDateFull::currentDateTime().toFormatted().toCChar(),
       wResponse,
       decode_SmtpCode(wResponse),
       decode_ZStatus(wSt));
@@ -920,16 +920,16 @@ ZSmtp::sendMimeMail(const utf8String &pFrom,
 }//sendMimeMail
 
 ZStatus
-ZSmtp::sendMimeMailOld(const utf8String &pFrom,
-                      const utf8String &pTo,
-                      const utf8String &pSubject,
-                      const utf8String &pMailBody,
+ZSmtp::sendMimeMailOld(const utf8VaryingString &pFrom,
+                      const utf8VaryingString &pTo,
+                      const utf8VaryingString &pSubject,
+                      const utf8VaryingString &pMailBody,
                       const uriString &pAttachmentFile,
                       int     pOptions)
 {
   ZStatus wSt;
   ZDataBuffer wReturn;
-  utf8String wBuffer;
+  utf8VaryingString wBuffer;
   int wResponse=0;
   /* before sending : an evaluation of mail size must be done :
  * attachment file size (test if exist first, then get its size)
@@ -1086,7 +1086,7 @@ ZSmtp::sendMimeMailOld(const utf8String &pFrom,
     return wSt;
 
   log("mail sent at <%s> with returned smtp status <%d> <%s> ZStatus <%s>\n",
-      ZDateFull::currentDateTime().toLocaleFormatted().toCChar(),
+      ZDateFull::currentDateTime().toFormatted().toCChar(),
       wResponse,
       decode_SmtpCode(wResponse),
       decode_ZStatus(wSt));
@@ -1094,16 +1094,16 @@ ZSmtp::sendMimeMailOld(const utf8String &pFrom,
 }//sendMimeMailOld
 
 ZStatus
-ZSmtp::sendMimeMailMulti(const utf8String &pFrom,
-                        zbs::ZArray<utf8String> &pTos,
-                        const utf8String &pSubject,
-                        const utf8String &pMailBody,
+ZSmtp::sendMimeMailMulti(const utf8VaryingString &pFrom,
+                        zbs::ZArray<utf8VaryingString> &pTos,
+                        const utf8VaryingString &pSubject,
+                        const utf8VaryingString &pMailBody,
                         zbs::ZArray<uriString> &pAttachments,
                         int     pOptions)
 {
   ZStatus wSt;
   ZDataBuffer wReturn;
-  utf8String wBuffer;
+  utf8VaryingString wBuffer;
   int wResponse=0;
   /* before sending : an evaluation of mail size must be done :
  * attachment file size (test if exist first, then get its size)
@@ -1257,7 +1257,7 @@ ZSmtp::sendMimeMailMulti(const utf8String &pFrom,
     return wSt;
 
   log("mail sent at <%s> with returned smtp status <%d> <%s>\n",
-      ZDateFull::currentDateTime().toLocaleFormatted().toCChar(),
+      ZDateFull::currentDateTime().toFormatted().toCChar(),
       wResponse,
       decode_SmtpCode(wResponse));
   return wSt;
@@ -1269,7 +1269,7 @@ ZSmtp::smtpSendAttachement(const uriString &pAttachmentFile)
 {
   ZStatus wSt;
   ZDataBuffer wReturn;
-  utf8String wBuffer;
+  utf8VaryingString wBuffer;
   int wResponse=0;
 
   wBuffer.sprintf("--%s\r\n",MIMEBoundary);

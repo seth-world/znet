@@ -49,7 +49,7 @@ public:
         }
 
     void * Server=nullptr;
-    utfdescString Username;
-    utfdescString HostAddress;
+    utf8VaryingString Username;
+    utf8VaryingString HostAddress;
 };
 #endif // ZSSLSOCKETSELECT_H

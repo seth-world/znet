@@ -312,7 +312,7 @@ ZStatus
 ZServerSelect::runClientThread(ZArgList *pArgList)
 {
 ZStatus wSt;
-utfdescString wAuthObject;
+utf8VaryingString wAuthObject;
 // Cast appropriately Argument data from ZArgList
 
 /*    fprintf(stdout,"%s>> Arguments:\n",_GET_FUNCTION_NAME_);
@@ -383,13 +383,13 @@ utfdescString wAuthObject;
                    ZException.printUserMessage(stderr);
                    fprintf (stderr,"%s>> Terminating client thread - thread id <%ld>\n",
                             _GET_FUNCTION_NAME_,
-                            (long)ThisThread->get_Native_Handle());
+                       (long)getThisThread()->get_Native_Handle());
                     }
                 wAuthObject="Unauthorized";
         } // wSt!= ZS_SUCCESS
 
-    ThisThread->addIdentity("$");
-    ThisThread->addIdentity(wAuthObject.toString());
+    getThisThread()->addIdentity("$");
+    getThisThread()->addIdentity(wAuthObject.toString());
 
     while (wSt==ZS_SUCCESS)
         {
@@ -407,7 +407,7 @@ utfdescString wAuthObject;
                                 }
 //-------Here process event queue ----------------
 
-        wSt=ThisThread->processEventQueue();
+        wSt=getThisThread()->processEventQueue();
 
         }// while true
 
@@ -421,7 +421,7 @@ utfdescString wAuthObject;
                 }
 //runClientThread_end :
 // ---------here signal to server core to remove all client data --------------------
-    EndedThreads.push(ThisThread);        // push thread ptr on ended threads queue
+    EndedThreads.push(getThisThread());        // push thread ptr on ended threads queue
 
 /* ======= hereafter is no more necessary because declared exit thread routines are executed when atThreadExit (thread local) is deleted and executes its DTOR ========
 */
@@ -523,7 +523,7 @@ char *ZServerSelect::getPMSreportAll(ZDataBuffer& pOutput)
         ClientSockets[wi]->SocketPMS->getSocketReport(wOutput);
         pOutput += wOutput;
     }
-    return pOutput.DataChar;
+    return pOutput.Data;
 }// PMSreportAll
 char*
 ZServerSelect::getPMSreportClient(long pRank,ZDataBuffer& pOutput)
@@ -544,7 +544,7 @@ ZServerSelect::getPMSreportClient(long pRank,ZDataBuffer& pOutput)
             {
             snprintf(wOutBuf,cst_outbuf," no client with rank %ld can be found.\n",pRank);
             pOutput += wOutBuf;
-            return pOutput.DataChar;
+            return pOutput.Data;
             }
     snprintf(wOutBuf,cst_outbuf,
                 " Client rank %ld Thread id <%ld>\n"
@@ -555,7 +555,7 @@ ZServerSelect::getPMSreportClient(long pRank,ZDataBuffer& pOutput)
     pOutput += wOutBuf;
     ClientSockets[pRank]->SocketPMS->getSocketReport(wZDBOut);
     pOutput += wZDBOut;
-    return pOutput.DataChar;
+    return pOutput.Data;
 
 }// PMSreportClient
 
@@ -610,22 +610,26 @@ ZNetException wNetException;
 
 //    pSocket->Thread->_MtxCond->wait();
     wSt=pSocket->_read(wUserName);  // wait for select process - events queue then read
+    if (wSt!=ZS_SUCCESS)
+      return wSt;
     if (__ZNETVERBOSE__)
         {
         fprintf(stdout,
                 "%s>> got username <%s>\n",
                 _GET_FUNCTION_NAME_,
-                wUserName.DataChar);
+                wUserName.Data);
         }
 
 //    pMtxCond->wait();
     wSt=pSocket->_read(wPassword);
+    if (wSt!=ZS_SUCCESS)
+      return wSt;
     if (__ZNETVERBOSE__)
         {
         fprintf(stdout,
                 "%s>> got password <%s>\n",
                 _GET_FUNCTION_NAME_,
-                wPassword.DataChar);
+                wPassword.Data);
         }
 
     wSt=ZAuthenticate_system(wUserName,wPassword);
@@ -639,11 +643,11 @@ ZNetException wNetException;
         wNetException.setMessage(ZS_SUCCESS,
                                  Severity_Error,
                                  "User <%s>> successful authentication",
-                                 wUserName.DataChar);
+                                 wUserName.Data);
         wNetException.Status = ZS_SUCCESS;
     }
     wReturn.setData(&wNetException,sizeof(wNetException));
-    wSt=pSocket->zwrite(wReturn);
+    wSt=pSocket->zbasewrite(wReturn);
     if (wSt==ZS_SUCCESS)
                 wSt=wNetException.Status;
     return wSt;

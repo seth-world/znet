@@ -2,7 +2,7 @@
 #define ZRPC_H
 #include <ztoolset/zerror.h>
 #include <ztoolset/zdatabuffer.h>
-#include <ztoolset/zutfstrings.h>
+#include <ztoolset/utfvaryingstring.h>
 
 
 
@@ -27,13 +27,13 @@ struct ZAuthentication
 
 
 private:
-    utfdescString  Buf ;
+    utf8VaryingString  Buf ;
 };
 #endif // __COMMENT__
 class ZCredentials
 {
-    utfidentityString username;
-    utfidentityString password;
+    utf8VaryingString username;
+    utf8VaryingString password;
 };
 
 class zrpc

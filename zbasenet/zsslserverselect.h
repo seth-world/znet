@@ -1,20 +1,27 @@
 #ifndef ZSSLSERVERSELECT_H
 #define ZSSLSERVERSELECT_H
 
-#include <zconfig.h>
+#include <openssl/x509.h>
 
-#include <zbasenet/zserverselectabstract.h>
-#include <zbasenet/zsslfunctions.h>
-#include <zbasenet/zsslsocketselect.h>
-#include <zbasenet/zsslserversocket.h>
-#include <zthread/zthread.h>
+#include "config/zconfig_network.h"
+
+#include "zbasenet/zserverselectabstract.h"
+#include "zbasenet/zsslfunctions.h"
+#include "zbasenet/zsslsocketselect.h"
+#include "zbasenet/zsslserversocket.h"
+
+#include "zbasenet/znetcommon.h"
+
+#include "zthread/zthread.h"
+
+#include "znetauthenticate.h"
 
 /**
  * @brief authenticationCallback static routine prototype that will be called by zbase server
  * when application specific authentication is requested.
  * routine arguments:
  *  - [in]  pointer to client socket (incoming connection)
- *  - [out] pointer to an utf8String thant must contain an text id for server to identify created thread. This must be a string of maximum 10 characters given by authentication routine back to zbase server.
+ *  - [out] pointer to an utf8VaryingString thant must contain an text id for server to identify created thread. This must be a string of maximum 10 characters given by authentication routine back to zbase server.
  *  - [in-out] point to a ZArglist containing pointers to :
  *      - Socket
  *      - clientCallback static function
@@ -27,14 +34,14 @@
  *
  *  NB: Any additional pointer to adhoc data created by new ... must be further deleted.
  */
-typedef ZServerSelectAbstract<ZSSLSocketSelect,ZSSLServerSocket>::ZAuth_Functor   authenticationCallback;
+//typedef ZSSLAuth_Functor   authenticationCallback;
 /**
  * @brief clientCallback static routine prototype that will be called by zbase server
  * within thread loop to process socket access for application.
  * This routine is called once authentication (if any) has been performed and validated.
  *
  */
-typedef ZServerSelectAbstract<ZSSLSocketSelect,ZSSLServerSocket>::ZClient_Functor clientCallback;
+typedef ZSSLApplicationClient_Functor clientCallback;
 
 using namespace zbs;
 /**
@@ -98,10 +105,10 @@ public:
                         const char*pKeyPath,
                         int pPort,
                         int pFamily,
-                        ZAuthMethod_type        pAuthType,
-                        clientCallback          pUserFunction,
-                        clientCancelCallback    pClientCancel,
-                        authenticationCallback  pAuthenticate,
+                        ZAuthMethod_type            pAuthType,
+                        clientCallback              pUserFunction,
+                        clientCancelCallback        pClientCancel,
+                        ZSSLAuthenticate_Functor    pAuthenticate,
                         const int pMaxConnections=-1,
                         const int pSelectTimeout=__SERVERSELECTTIMEOUT_MILLISECONDS__,
                         bool      pNonBlocking=false,
@@ -142,13 +149,14 @@ private:
     SSLFileFormat_type CertFileType=SFF_Nothing;
     uriString KeyFile;
     SSLFileFormat_type KeyFileType=SFF_Nothing;
-    STACK_OF(X509_NAME) Certificates;
+    const char *wSignature = nullptr;
+    STACK_OF(X509_NAME)* wCertificates=nullptr;
 //    SSL* SSLObject=nullptr;
 //    ZArray<ZSSLClientArgument*>     SSLClientArguments;
 //    ZSSLClient_Functor              SSLFunction;
 //    ZSSLAuth_Functor                SSLAuthenticate;
-    ZClient_Functor                 SSLFunction;
-    ZAuth_Functor                   SSLAuthenticate;
+    ZSSLApplicationClient_Functor     SSLFunction;
+    ZSSLAuthenticate_Functor          SSLAuthenticate;
 
 };
 

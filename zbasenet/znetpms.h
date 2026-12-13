@@ -19,11 +19,31 @@ public:
 
     void reset() {memset(this,0,sizeof(ZSocketPMS));}
     char* getSocketReport(ZDataBuffer &pOutput);
-    utf8String getSocketReport();
+    utf8VaryingString getSocketReport();
     void lineReport(FILE *pOutput);
     void report(FILE*pOutput=stdout);
 
+    /** @brief _export() serializes pms data */
+    void _export(ZDataBuffer &pURFData);
+
+
+    /** @brief _import() deserializes pms data and loads it to current PMS object */
+    const unsigned char *_import(const unsigned char *&pPtrIn);
+
+    size_t getURFSize();
+
+    /**
+     * @brief _exportURF  semi-URF export : i.e. Leading ZTypeBase atomic values (ssize_t) are simply reversed conditionally then ZTime are exported in URF format.
+     * @param pURFDat
+     * @param pErrorLog
+     */
+
+    void _exportURF(ZDataBuffer & pURFDat, ZaiErrors *pErrorLog=nullptr);
+    ZStatus _importURF(const uint8_t* &pURFPtr,const uint8_t*pPtrEnd, ZaiErrors *pErrorLog=nullptr);
+
     ZTimer  Timer;
+
+
 };
 
 
@@ -33,7 +53,7 @@ class ZServerPMS
 public:
     ZServerPMS() {reset(); Start.getCurrentTime();}
     ssize_t  AcceptClients=0;       //!< number of accepted clients
-    ZTime SelectWaitTime;           //!< time spent during select wait
+    ZTime WaitTime;                 //!< time spent during select/epoll wait
     ZTime ProcessingTime;           //!< time spent in processing time (elapsed)
     ZTime Start;                    //!< time started
 
@@ -44,6 +64,18 @@ public:
 
     void report(FILE*pOutput=stdout);
     char* getServerReport(ZDataBuffer& pOutput);
+
+
+    size_t getURFSize();
+
+    /**
+     * @brief _exportURF  semi-URF export : i.e. Leading ZTypeBase atomic values (ssize_t) are simply reversed conditionally then ZTime are exported in URF format.
+     * @param pURFDat
+     * @param pErrorLog
+     */
+
+    void _exportURF(ZDataBuffer & pURFDat, ZaiErrors *pErrorLog=nullptr);
+    ZStatus _importURF(const uint8_t* &pURFPtr,const uint8_t*pPtrEnd, ZaiErrors *pErrorLog=nullptr);
 
 };
 

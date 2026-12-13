@@ -1,11 +1,11 @@
 #ifndef ZSOCKET_CPP
 #define ZSOCKET_CPP
 
-#include <zconfig_network.h>
+#include "config/zconfig_network.h"
 
-#include <zbasenet/zsocket.h>
-#include <ztoolset/zexceptionmin.h>
-
+#include "zbasenet/zsocket.h"
+#include "ztoolset/zexceptionmin.h"
+#include "ztoolset/zaierrors.h"
 
 #ifdef __USE_LINUX__
 
@@ -29,10 +29,14 @@ void catchBrokenPipe  (int pSignal)
     ZException.exit_abort();
 }
 
+namespace zbs {
+
 
 ZSocket::ZSocket()
 {
-    memset(&AddressBulk,0,sizeof(AddressBulk));    return;
+    memset(&AddressBulk,0,sizeof(AddressBulk));
+    AddressLen = sizeof(AddressBulk);
+    return;
 }
 
 /**
@@ -75,18 +79,27 @@ Only one of the AI_FQDN and AI_CANONNAME bits can be set. The getaddrinfo functi
 This option is supported on Windows 7, Windows Server 2008 R2, and later.
 
  *
- * @param pNonBlocking defines wether socket has to be blocking (false) or non blocking (true)
+ * @param pNonBlocking defines wether socket has to be blocking (false = default) or non blocking (true)
  * @return
  */
 
 
 ZStatus
-ZSocket::zsetup(const utf8String& pNode,int pPort,int pFamily,int pFlag,bool pNonBlocking,int pReadTimeout,int pWriteTimeout)
+ZSocket::zsetup(const utf8VaryingString& pNode,
+                int pPort,
+                int pFamily,
+                int pFlag,
+                bool pNonBlocking,
+                int pReadTimeout,
+                int pWriteTimeout,
+                ZaiErrors* pErrorLog)
 {
 ZStatus wSt;
 int wRet=0;
 struct addrinfo wAddrInfo_param;
 struct addrinfo* wAddrinfo_chain, *wAddrinfo_current;
+
+assert(pErrorLog!=nullptr);
 
     HostName = pNode;
     Port = pPort;
@@ -96,10 +109,9 @@ struct addrinfo* wAddrinfo_chain, *wAddrinfo_current;
 //    Port = htons((in_port_t)pPort.toLong());
 
     AddressLen = sizeof(sockaddr_in);
-    if (Family==AF_INET6)
-            {
-            AddressLen = sizeof(sockaddr_in6);
-            }
+    if (Family==AF_INET6) {
+        AddressLen = sizeof(sockaddr_in6);
+    }
 
 
     memset(&wAddrInfo_param,0,sizeof(wAddrInfo_param));
@@ -114,8 +126,14 @@ struct addrinfo* wAddrinfo_chain, *wAddrinfo_current;
         wRet=getaddrinfo(nullptr,wBuf,&wAddrInfo_param,&wAddrinfo_chain);
         else
         wRet=getaddrinfo(pNode.toCChar(),wBuf,&wAddrInfo_param,&wAddrinfo_chain);
-    if (wRet!=0)
-        {
+    if (wRet!=0) {
+        pErrorLog->createNetAddrZException( wRet,
+                                           _GET_FUNCTION_NAME_,
+                                           ZS_SOCKADDRESS,
+                                           Severity_Error,
+                                           "Invalid given address parameters or port number/service name : address <%s> service/port <%d>",
+                                           pNode.toCChar(),
+                                           pPort);
         ZException.getAddrinfo(wRet,
                                _GET_FUNCTION_NAME_,
                                ZS_SOCKADDRESS,
@@ -123,14 +141,16 @@ struct addrinfo* wAddrinfo_chain, *wAddrinfo_current;
                                "Invalid given address parameters or port number/service name : address <%s> service/port <%d>",
                                pNode.toCChar(),
                                pPort);
-        if (__ZNETVERBOSE__)
-            {
+        if (__ZNETVERBOSE__) {
             ZException.printUserMessage(stderr);
             }
         return ZS_SOCKADDRESS;
         }
 
-
+    PerfFlag = __ZNETBASEPERFORMANCE__;
+    if (PerfFlag) {
+        SocketPMS = new ZSocketPMS;
+    }
 
 // chain on address until success or no more address in chain (error)
 
@@ -379,7 +399,7 @@ ZSocket::setOption (int pOption)
  * @return
  */
 ZStatus
-ZSocket::_read (void *pBuf,const ssize_t pSizeToRead,ssize_t &pSizeRead)
+ZSocket::_read (void *pBuf,const ssize_t pSizeToRead,ssize_t &pSizeRead, ZaiErrors* pErrorLog)
 {
 ZStatus wSt;
     if (PerfFlag)
@@ -387,43 +407,56 @@ ZStatus wSt;
           if (SocketPMS)
             SocketPMS->Timer.start();
           }
-    while (true)
-    {
-    errno=0;
-    pSizeRead=read(Fd,pBuf,pSizeToRead);
-    if (pSizeRead==0)
-            {
+    while (true) {
+        errno=0;
+        pSizeRead=read(Fd,pBuf,pSizeToRead);
+        if (pSizeRead==0) {
             wSt= ZS_SOCKISCLOSED;
-            ZException.setMessage(_GET_FUNCTION_NAME_,
+            pErrorLog->createZException(_GET_FUNCTION_NAME_,
+                                    ZS_SOCKISCLOSED,
+                                    Severity_Error,
+                                    "Remote host closed the connection while trying to read from him");
+/*            ZException.setMessage(_GET_FUNCTION_NAME_,
                 ZS_SOCKISCLOSED,
                 Severity_Error,
                 "Remote host closed the connection while trying to read from him");
+*/
             break;
             }
-    if (pSizeRead<0)
-            {
-            if ((errno==EWOULDBLOCK)||(errno==EAGAIN))
-                {
+        if (pSizeRead<0) {
+            if ((errno==EWOULDBLOCK)||(errno==EAGAIN)) {
                 wSt= ZS_READTIMEOUT;
-                ZException.getErrno(-1,
+                pErrorLog->createErrnoZException(errno,
+                                        _GET_FUNCTION_NAME_,
+                                        ZS_READTIMEOUT,
+                                        Severity_Error,
+                                        "Timeout while reading socket");
+/*            ZException.getErrno(-1,
                                     _GET_FUNCTION_NAME_,
                                     ZS_READTIMEOUT,
                                     Severity_Error,
-                                    "Timeout while reading socket");
+                                    "Timeout while reading socket");  */
                 break;
-                }
+            }
+            pErrorLog->createErrnoZException(errno,
+                                         _GET_FUNCTION_NAME_,
+                                         ZS_READTIMEOUT,
+                                         Severity_Error,
+                                         "Timeout while reading socket");
+/*
             ZException.getErrno(-1,
                                 _GET_FUNCTION_NAME_,
                                 ZS_READERROR,
                                 Severity_Error,
                                 " Error while reading socket");
+*/
             pSizeRead=0;
             wSt= ZS_READERROR;
             break;
-            }
+        } //if (pSizeRead<0)
 
-    wSt=ZS_SUCCESS;
-    break;
+        wSt=ZS_SUCCESS;
+        break;
     }// while true
 //ZSocket_read_end:
     if (PerfFlag)
@@ -440,14 +473,14 @@ ZStatus wSt;
 }// _read
 
 ZStatus
-ZSocket::zread (utf8String &pBuffer, size_t pSizeToRead)
+ZSocket::zread (utf8VaryingString &pBuffer, size_t pSizeToRead, ZaiErrors* pErrorLog)
 {
 
   ssize_t  wSizeRead=0;
   ZStatus wSt=ZS_READTIMEOUT;
   pBuffer.allocateBytes(pSizeToRead);
 
-  wSt=_read(pBuffer.Data,pSizeToRead, wSizeRead);
+  wSt=_read(pBuffer.Data,pSizeToRead, wSizeRead,pErrorLog);
   if (wSt!=ZS_SUCCESS)
             return wSt;
   if (wSizeRead<pSizeToRead)
@@ -455,14 +488,14 @@ ZSocket::zread (utf8String &pBuffer, size_t pSizeToRead)
   return wSt;
 }
 ZStatus
-ZSocket::zread (ZDataBuffer &pBuffer, size_t pSizeToRead)
+ZSocket::zread (ZDataBuffer &pBuffer, size_t pSizeToRead, ZaiErrors *pErrorLog)
 {
 
   ssize_t  wSizeRead=0;
   ZStatus wSt=ZS_READTIMEOUT;
   pBuffer.allocate(pSizeToRead);
 
-  wSt=_read(pBuffer.Data,pSizeToRead, wSizeRead);
+  wSt=_read(pBuffer.Data,pSizeToRead, wSizeRead,pErrorLog);
   if (wSt!=ZS_SUCCESS)
     return wSt;
   if (wSizeRead<pSizeToRead)
@@ -478,11 +511,10 @@ ZSocket::zread (ZDataBuffer &pBuffer, size_t pSizeToRead)
  * @return 
  */
 ZStatus
-ZSocket::_write (const void *pBuf, const ssize_t pSizeToWrite, ssize_t &pSizeWritten)
+ZSocket::_write (const void *pBuf, const ssize_t pSizeToWrite, ssize_t &pSizeWritten, ZaiErrors *pErrorLog)
 {
 ZStatus wSt;
-    if (PerfFlag)
-        {
+    if (PerfFlag) {
         if (SocketPMS)
             SocketPMS->Timer.start();
         }
@@ -490,40 +522,55 @@ ZStatus wSt;
 
     while (true)
     {
-    errno=0;
+        errno=0;
 
-    pSizeWritten=write(Fd,pBuf,pSizeToWrite);
-    if (pSizeWritten<0)
-            {
-            if ((errno==EWOULDBLOCK)||(errno==EAGAIN))
-                {
+        pSizeWritten=write(Fd,pBuf,pSizeToWrite);
+        if (pSizeWritten<0) {
+
+            if ((errno==EWOULDBLOCK)||(errno==EAGAIN)) {
                 wSt= ZS_WRITETIMEOUT;
-                ZException.getErrno(-1,
+                pErrorLog->createErrnoZException(errno,
+                                                 _GET_FUNCTION_NAME_,
+                                                 ZS_WRITETIMEOUT,
+                                                 Severity_Error,
+                                                 "Timeout while writting socket");
+/*                ZException.getErrno(-1,
                                     _GET_FUNCTION_NAME_,
                                     ZS_WRITETIMEOUT,
                                     Severity_Error,
                                     "Timeout while writting to socket");
+*/
                 break;
                 }
-            ZException.getErrno(-1,
+            pErrorLog->createErrnoZException(errno,
+                                             _GET_FUNCTION_NAME_,
+                                             ZS_WRITEERROR,
+                                             Severity_Error,
+                                             "Error while writting socket");
+/*            ZException.getErrno(-1,
                                 _GET_FUNCTION_NAME_,
                                 ZS_WRITEERROR,
                                 Severity_Error,
-                                " Error while reading socket");
+                                " Error while writting socket");
+*/
             pSizeWritten=0;
             wSt= ZS_WRITEERROR;
             break;
             } //pSizeWritten<0
 
 
-    if (pSizeWritten<pSizeToWrite)
-            {
-            ZException.setMessage(_GET_FUNCTION_NAME_,
+    if (pSizeWritten<pSizeToWrite) {
+        pErrorLog->createZException(_GET_FUNCTION_NAME_,
+                                         ZS_WRITEPARTIAL,
+                                         Severity_Error,
+                                         "Partial write when writing to socket : not all bytes have been written");
+
+     /*       ZException.setMessage(_GET_FUNCTION_NAME_,
                                 ZS_WRITEPARTIAL,
                                 Severity_Error,
                                 "Partial write when writing to socket : not all bytes have been written");
-
-            wSt= ZS_WRITEERROR;
+    */
+            wSt= ZS_WRITEPARTIAL;
 //            goto ZSocket_write_end;
             }
         else
@@ -531,10 +578,8 @@ ZStatus wSt;
     break;
     }// while true
 
-    if (PerfFlag)
-        {
-        if (SocketPMS)
-          {
+    if (PerfFlag) {
+        if (SocketPMS) {
             SocketPMS->Timer.end();
             SocketPMS->WriteTime += SocketPMS->Timer.getDeltaTime();
             SocketPMS->Write ++;
@@ -546,9 +591,9 @@ ZStatus wSt;
 
 }// _write
 ZStatus
-ZSocket::zwrite (const ZDataBuffer &pBuffer, ssize_t &pSizeWritten)
+ZSocket::zwrite (const ZDataBuffer &pBuffer, ssize_t &pSizeWritten, ZaiErrors *pErrorLog)
 {
-  ZStatus wSt= _write(pBuffer.Data,pBuffer.Size,pSizeWritten);
+  ZStatus wSt= _write(pBuffer.Data,pBuffer.Size,pSizeWritten,pErrorLog);
   if (wSt!=ZS_SUCCESS)
     return wSt;
   if(pSizeWritten<pBuffer.Size)
@@ -556,10 +601,10 @@ ZSocket::zwrite (const ZDataBuffer &pBuffer, ssize_t &pSizeWritten)
   return ZS_SUCCESS;
 }//zwrite
 ZStatus
-ZSocket::zwrite (const utf8String &pBuffer, ssize_t &pSizeWritten)
+ZSocket::zwrite (const utf8VaryingString &pBuffer, ssize_t &pSizeWritten, ZaiErrors *pErrorLog)
 {
   ssize_t wSize=pBuffer.strlen();
-  ZStatus wSt= _write(pBuffer.Data,wSize,pSizeWritten);
+  ZStatus wSt= _write(pBuffer.Data,wSize,pSizeWritten,pErrorLog);
   if (wSt!=ZS_SUCCESS)
     return wSt;
   if(pSizeWritten<wSize)
@@ -568,18 +613,24 @@ ZSocket::zwrite (const utf8String &pBuffer, ssize_t &pSizeWritten)
 }//zwrite
 
 ZStatus
-ZSocket::zclose(void)
+ZSocket::zclose(ZaiErrors *pErrorLog)
 {
-    if (close(Fd)!=0)
-            {
-            Fd = -1;
-            ZException.getErrno(-1,
-                                _GET_FUNCTION_NAME_,
-                                ZS_SOCKERROR,
-                                Severity_Severe,
-                                " error while closing socket");
-            return ZS_SOCKERROR;
-            }
+    errno=0;
+    if (close(Fd) < 0) {
+        Fd = -1;
+        pErrorLog->createErrnoZException(errno,
+                                         _GET_FUNCTION_NAME_,
+                                         ZS_SOCKERROR,
+                                         Severity_Severe,
+                                         "Error while closing socket");
+ /*       ZException.getErrno(-1,
+                            _GET_FUNCTION_NAME_,
+                            ZS_SOCKERROR,
+                            Severity_Severe,
+                            " error while closing socket");
+*/
+        return ZS_SOCKERROR;
+        }
 
 //    PMS.reset();
     Fd = -1;
@@ -637,6 +688,117 @@ __sighandler_t wB;
 }//registerBrokenPipe
 
 
+
+
+utf8VaryingString ZSocket::getEffectiveServiceName()
+{
+  if (!isActive())
+    return utf8VaryingString("<no connection>");
+  utf8VaryingString wHost;
+  utf8VaryingString wService;
+  wHost.clear();
+  wService.clear();
+  int wRet=getnameinfo(SockAddr,sizeof(sockaddr),
+                       (char*)wHost.toCChar(), wHost.ByteSize,
+                       (char*)wService.toCChar(),wService.ByteSize,
+                        NI_NAMEREQD);
+  if (wRet==0)
+    {
+    wHost += ":";
+    wHost += wService;
+    return wHost;
+    }
+  return utf8VaryingString("<errored host name>");
+}
+int ZSocket::getEffectivePort()
+{
+  if (!isActive())
+    return -1;
+  return (int)AddressIPV4->sin_port;
+}
+utf8VaryingString ZSocket::getEffectiveHostName()
+{
+  if (!isActive())
+    return utf8VaryingString("<no connection>");
+  utf8VaryingString wHost;
+  utf8VaryingString wService;
+  wHost.clear();
+  wService.clear();
+  int wRet=getnameinfo(SockAddr,sizeof(sockaddr),
+      (char*)wHost.toCChar(), wHost.ByteSize,
+      (char*)wService.toCChar(),wService.ByteSize,
+      NI_NAMEREQD);
+  if (wRet==0)
+    return wHost;
+
+  return utf8VaryingString("<errored host name>");
+}
+utf8VaryingString ZSocket::getEffectiveIPAddress()
+{
+  if (!isActive())
+    return utf8VaryingString("<no connection>");
+  utf8VaryingString wHost;
+  utf8VaryingString wService;
+  wHost.clear();
+  wService.clear();
+  int wRet=getnameinfo(SockAddr,sizeof(sockaddr),
+      (char*)wHost.toCChar(), wHost.ByteSize,
+      (char*)wService.toCChar(),wService.ByteSize,
+      NI_NUMERICHOST|NI_NUMERICSERV);
+  if (wRet==0)
+    {
+    wHost += ":";
+    wHost += wService;
+    return wHost;
+    }
+  return utf8VaryingString("<errored host name and/or port name>");
+}
+
+
+
+int
+ZSocket::searchPort (int pBasePort , int pMaxPort)
+{
+
+  fprintf(stdout,"ZSocket::searchPort-I-START Search for available port starting at port <%d> up to <%d>.\n",
+          pBasePort,pMaxPort);
+
+  utf8VaryingString wHost="";
+  ZStatus wSt=ZS_ERROR;
+
+  wSt=zsetup(wHost, // setup socket for current host : must be an empty string for current host (loopback)
+            pBasePort,       // for pPort
+            AF_INET,     // with pFamily = AF_INET or AF_INET6 or AF_UNSPEC
+            AI_PASSIVE,  // flag is : accept any incoming connection for bind purpose
+            -1,          // NonBlocking : no option (default value : blocking socket)
+            -1,         // no read timeout  (default value)
+            -1);        // no write timeout (default value)
+
+  while ((wSt!=ZS_SUCCESS)&&(pBasePort < pMaxPort))
+  {
+    pBasePort++;
+    wSt= zsetup(wHost, // setup socket for current host : must be an empty string for current host (loopback)
+                pBasePort,       // for pPort
+                AF_INET,     // with pFamily = AF_INET or AF_INET6 or AF_UNSPEC
+                AI_PASSIVE,  // flag is : accept any incoming connection for bind purpose
+                -1,          // NonBlocking : no option (default value : blocking socket)
+                -1,         // no read timeout  (default value)
+                -1);        // no write timeout (default value)
+  }
+  if (wSt!=ZS_SUCCESS)
+  {
+    ZException.addToLast(" while setting up server socket");
+    return -1;
+  }
+  fprintf (stdout,"found available port <%d>\n",pBasePort);
+  zshutdown();
+  return pBasePort;
+}
+
+} // namepace zbs
+
+
+
 /**
  * @brief resetSignals reset signals handlers to their default
  */
@@ -644,7 +806,7 @@ void
 resetSignals(void)
 {
     signal(SIGPIPE, SIG_DFL);
-//    signal(serverCancellationSignal, SIG_DFL);
+    //    signal(serverCancellationSignal, SIG_DFL);
     return;
 }//resetSignals
 
@@ -655,8 +817,8 @@ resetSignals(void)
 void
 cleanAddrinfo_chain (struct addrinfo* pAddrinfo_chain)
 {
-  // NO: this is desallocating memory not allocated by this program
-/*    struct addrinfo* wAddrinfo = pAddrinfo_chain ;
+    // NO: this is desallocating memory not allocated by this program
+    /*    struct addrinfo* wAddrinfo = pAddrinfo_chain ;
     struct addrinfo* wAI=nullptr;
     while (wAddrinfo!=nullptr)
         {
@@ -667,69 +829,5 @@ cleanAddrinfo_chain (struct addrinfo* pAddrinfo_chain)
     return;
 }
 
-
-utfdescString ZSocket::getEffectiveServiceName()
-{
-  if (!isActive())
-    return utfdescString("<no connection>");
-  utfdescString wHost;
-  utfdescString wService;
-  wHost.clear();
-  wService.clear();
-  int wRet=getnameinfo(SockAddr,sizeof(sockaddr),
-                       (char*)wHost.content, wHost.ByteSize,
-                       (char*)wService.content,wService.ByteSize,
-                        NI_NAMEREQD);
-  if (wRet==0)
-    {
-    wHost += ":";
-    wHost += wService;
-    return wHost;
-    }
-  return utfdescString("<errored host name>");
-}
-int ZSocket::getEffectivePort()
-{
-  if (!isActive())
-    return -1;
-  return (int)AddressIPV4->sin_port;
-}
-utfdescString ZSocket::getEffectiveHostName()
-{
-  if (!isActive())
-    return utfdescString("<no connection>");
-  utfdescString wHost;
-  utfdescString wService;
-  wHost.clear();
-  wService.clear();
-  int wRet=getnameinfo(SockAddr,sizeof(sockaddr),
-      (char*)wHost.content, wHost.ByteSize,
-      (char*)wService.content,wService.ByteSize,
-      NI_NAMEREQD);
-  if (wRet==0)
-    return wHost;
-
-  return utfdescString("<errored host name>");
-}
-utfdescString ZSocket::getEffectiveIPAddress()
-{
-  if (!isActive())
-    return utfdescString("<no connection>");
-  utfdescString wHost;
-  utfdescString wService;
-  wHost.clear();
-  wService.clear();
-  int wRet=getnameinfo(SockAddr,sizeof(sockaddr),
-      (char*)wHost.content, wHost.ByteSize,
-      (char*)wService.content,wService.ByteSize,
-      NI_NUMERICHOST|NI_NUMERICSERV);
-  if (wRet==0)
-    {
-    wHost += ":";
-    wHost += wService;
-    return wHost;
-    }
-  return utfdescString("<errored host name and/or port name>");
-}
 
 #endif // ZSOCKET_CPP

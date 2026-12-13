@@ -1,7 +1,7 @@
 #ifndef ZSOCKET_H
 #define ZSOCKET_H
 
-#include <zconfig.h>
+#include <config/zconfig_network.h>
 
 #include<stdio.h>
 #include<string.h>    //strlen
@@ -11,14 +11,18 @@
 
 #include<unistd.h>    //write
 
-#include <ztoolset/zutfstrings.h>
-#include <ztoolset/zarray.h>
-#include <zthread/zthread.h>
+#include "ztoolset/utfvaryingstring.h"
+#include "ztoolset/zarray.h"
+#include "zthread/zthread.h"
+#include "ztoolset/ztimer.h"
 
-#include <zbasenet/znetcommon.h>
-#include <zbasenet/znetpms.h>
+#include "zbasenet/znetcommon.h"
+#include "zbasenet/znetpms.h"
 
-#include <ztoolset/ztimer.h>
+#include "ztoolset/zaierrors.h"
+
+
+
 
 #ifdef __USE_WINDOWS__
 typedef handle SOCKET SOCKET_DESCRIPTOR_TYPE;
@@ -106,8 +110,8 @@ public:
     ZSocket() ;
     ~ZSocket(void)
     {
-      if (Fd!=-1)
-        zclose();
+      if ( Fd >=0 )
+        zshutdown();
       if (SocketPMS)
         delete SocketPMS;
       return;
@@ -115,7 +119,16 @@ public:
 
     ZStatus _singleSetup(sockaddr_in6* pAddressBulk, const ssize_t pAddressLen);
 
-    ZStatus zsetup(const utf8String &pNode, int pPort, int pFamily, int pFlag, bool pNonBlocking, int pReadTimeout=-1, int pWriteTimeout=-1);
+    ZStatus zsetup(const utf8VaryingString &pNode,
+                   int pPort,
+                   int pFamily,
+                   int pFlag,
+                   bool pNonBlocking=false,
+                   int pReadTimeout=-1,
+                   int pWriteTimeout=-1,
+                   ZaiErrors *pErrorLog=nullptr);
+
+    int searchPort (int pBasePort , int pMaxPort);
 
     ZStatus zconnect();
 
@@ -123,20 +136,20 @@ public:
      * pBuf must have been allocated with pSizeToRead bytes before calling this routine.
      * Effective number of bytes read is returned into pSizeRead.
      */
-   ZStatus _read (void *pBuf, const ssize_t pSizeToRead, ssize_t &pSizeRead);
+   ZStatus _read (void *pBuf, const ssize_t pSizeToRead, ssize_t &pSizeRead, ZaiErrors *pErrorLog);
 
 /** @brief zread() read from socket pSizeToRead characters and sets pBuffer with result.
  *                  if number of bytes are less than pSizeToRead, pBuffer is truncated to size read
  */
-    ZStatus zread(ZDataBuffer& pBuffer,size_t pSizeToRead);
+    ZStatus zread(ZDataBuffer& pBuffer,size_t pSizeToRead, ZaiErrors *pErrorLog);
 
-    ZStatus zread(utf8String& pBuffer,size_t pSizeToRead);
+    ZStatus zread(utf8VaryingString& pBuffer, size_t pSizeToRead, ZaiErrors *pErrorLog);
 
-    ZStatus _write (const void *pBuf, const ssize_t pSizeToWrite, ssize_t &pSizeWritten);
-    ZStatus zwrite (const ZDataBuffer& pBuffer, ssize_t &pSizeWritten);
-    ZStatus zwrite (const utf8String& pBuffer, ssize_t &pSizeWritten);
+    ZStatus _write (const void *pBuf, const ssize_t pSizeToWrite, ssize_t &pSizeWritten, ZaiErrors *pErrorLog);
+    ZStatus zwrite (const ZDataBuffer& pBuffer, ssize_t &pSizeWritten, ZaiErrors *pErrorLog);
+    ZStatus zwrite (const utf8VaryingString& pBuffer, ssize_t &pSizeWritten, ZaiErrors *pErrorLog);
 
-    ZStatus zclose(void);
+    ZStatus zclose(ZaiErrors *pErrorLog);
     ZStatus zshutdown(void);
 
     bool isActive(void) {return Fd!=-1;}
@@ -146,16 +159,17 @@ public:
     void registerBrokenPipe(__sighandler_t CatchBrokenPipe);
 
 /* real values while requested values are store within HostName and Port */
-    utfdescString getEffectiveHostName();
-    utfdescString getEffectiveIPAddress();
+    utf8VaryingString getEffectiveHostName();
+    utf8VaryingString getEffectiveIPAddress();
     int getEffectivePort();
-    utfdescString getEffectiveServiceName();
+    utf8VaryingString getEffectiveServiceName();
 
     ZStatus setNonBlocking(bool pOption);
 
     /** @brief setSocketPerformance sets socket performance monitoring on/off */
     void setSocketPerformance(bool pOnOff);
 
+    void setFd(SOCKET_DESCRIPTOR_TYPE  pFd) { Fd = pFd; }
 
 #ifdef __USE_LINUX__
     ZStatus setOption (int pOption);
@@ -163,7 +177,7 @@ public:
 #endif // __USE_LINUX__
 
 public:
-     SOCKET_DESCRIPTOR_TYPE  Fd=-1;
+    SOCKET_DESCRIPTOR_TYPE  Fd=-1;
     in_port_t               NetPort=-1;
 
 //    ZHostAddressType    HostAddressType=ZHAT_Nothing ;
@@ -180,7 +194,7 @@ public:
     ZSocketPMS* SocketPMS=nullptr;  /* performance monitor data */
 
     int                     Port;     /* requested port */
-    utf8String              HostName; /* requested host name */
+    utf8VaryingString       HostName; /* requested host name */
 
 //    ZSocketMetaType SocketType=ZSMT_Other; /* protocol for socket : ZBase, smtp, none */
 

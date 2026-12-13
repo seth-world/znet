@@ -4,12 +4,15 @@
 #include <sys/socket.h>
 #include <sys/select.h>
 #include <netdb.h>
-#include <ztoolset/zerror.h>
-#include <zthread/zthread.h>
-#include<ztoolset/zutfstrings.h>
-#include<zbasenet/znetauthenticate.h>
-#include <ztoolset/ztime.h>
-#include <zbasenet/znetpms.h>
+
+#include "ztoolset/zerror.h"
+#include "zthread/zthread.h"
+#include "ztoolset/utfvaryingstring.h"
+
+#include "zbasenet/znetcommon.h"
+#include "zbasenet/znetauthenticate.h"
+#include "ztoolset/ztime.h"
+#include "zbasenet/znetpms.h"
 
 #ifdef __USE_WINDOWS__
 typedef handle SOCKET SOCKET_DESCRIPTOR_TYPE;
@@ -67,31 +70,54 @@ template <class _ClientSocketType,class _ServerSocketType>
 class ZServerSelectAbstract : public _ServerSocketType
 {
 public:
+    ZServerSelectAbstract(const ZServerSelectAbstract& pIn) {_copyFrom(pIn);}
+
+    ZServerSelectAbstract& _copyFrom (const ZServerSelectAbstract& pIn)
+    {
+
+        return *this;
+    }
     typedef _ServerSocketType _Base;
 
-    typedef ZStatus (*ZAuth_Functor) (_ClientSocketType*,utf8String*,ZArgList* );
-    typedef ZStatus (*ZClient_Functor)(_ClientSocketType*,ZArgList* );
+
 
     ZServerSelectAbstract(void):_ServerSocketType() {}
     ~ZServerSelectAbstract(void) {if (ServerThread) delete ServerThread;}
 
+    int searchPort (int pBasePort, int pMaxPort);
+
     ZStatus serverSetup(int pPort,                                  // port (ascii format) to listen on
                         int pFamily,                                // socket family : INET or INET_6
-                        ZAuthMethod_type      pAuthType,            // if given pAuthenticate must be nullptr
-                        ZClient_Functor       pUserFunction,        // mandatory
-                        clientCancelCallback  pClientCancelRoutine, // nullptr means : non cancel routine
-                        ZAuth_Functor         pAuthenticate=nullptr,// custom authentication routine
+                        ZAuthMethod_type            pAuthType,            // if given pAuthenticate must be nullptr
+                        ZApplicationClient_Functor  pUserFunction,        // mandatory
+                        clientCancelCallback        pClientCancelRoutine, // nullptr means : non cancel routine
+                        ZAuthenticate_Functor       pAuthenticate=nullptr,// custom authentication routine. Required if pAuthType equals ZAUT_Specific
 //----------------for server socket & select ---------------------------------------------------------------
+                        const int                   pMaxConnections=SOMAXCONN,
+                        const int                   pSelectTimeout=__SERVERSELECTTIMEOUT_MILLISECONDS__, // mandatory - Cannot be -1
+//----------------for created client sockets---------------------------------------------------------
+                        const bool                  pNonBlocking = false,                                // true to generate non blocking client sockets
+                        const int                   pReadTimeout=__SERVERREADTIMEOUT_MILLISECONDS__,      // if non blocking socket, then not necessary
+                        const int                   pWriteTimeout= __SERVERWRITETIMEOUT_MILLISECONDS__);  // if non blocking socket, then not necessary
+
+    ZStatus serverSetup (int             pPort,
+                        int              pFamily,
+                        ZRunThread            pRunThreadFunction,
+                        clientCancelCallback  pClientCancelRoutine,
+                        //----------------for server socket & select ---------------------------------------------------------------
                         const int pMaxConnections=SOMAXCONN,
                         const int pSelectTimeout=__SERVERSELECTTIMEOUT_MILLISECONDS__, // mandatory - Cannot be -1
-//----------------for created client sockets---------------------------------------------------------
+                        //----------------for created client sockets---------------------------------------------------------
                         const bool pNonBlocking = false,                                // true to generate non blocking client sockets
                         const int pReadTimeout=__SERVERREADTIMEOUT_MILLISECONDS__,      // if non blocking socket, then not necessary
-                        const int pWriteTimeout= __SERVERWRITETIMEOUT_MILLISECONDS__);  // if non blocking socket, then not necessary
+                        const int pWriteTimeout= __SERVERWRITETIMEOUT_MILLISECONDS__);
 
     ZStatus run(const int pMaxConnections=-1);
-    static ZStatus runThread(ZArgList *pArgList);
+
     ZStatus handleNewConnection(void);   // managed with zserverselect and zsslserverselect
+
+    static ZStatus defaultRunThread(ZArgList *pArgList);
+
 
     void manageEndedClients ();
     ZStatus zstartServer();
@@ -140,7 +166,7 @@ public:
     void cancelRequest() {ServerThread->cancelRequest(); return;}
 //protected:
     ZAuthMethod_type            AuthType=ZAUT_Nothing ; // Authentication type : will define what authentication routine will be called
-    ZAuth_Functor               Authenticate=nullptr;   // nullptr in most of the cases.Specific authentication routine address. Must give ZS_SUCCESS if ok or ZS_AUTHINV if not
+    ZAuthenticate_Functor       Authenticate=nullptr;   // nullptr in most of the cases.Specific authentication routine address. Must give ZS_SUCCESS if ok or ZS_AUTHINV if not
 
     ZArray<ZThread*>                        ClientThreads;
     ZClientSocketArray<_ClientSocketType>   ClientSockets;
@@ -148,9 +174,10 @@ public:
 
     long                        MaxConnections=1;   // maximum number of clients accepted by server. defaulted to 1
 
-    ZClient_Functor             UserFunction=nullptr;   // client routine for processing one client transaction
+    ZApplicationClient_Functor  UserFunction=nullptr;// client routine for processing one client transaction
 
-//    pid_t                   ServerPid;
+    ZRunThread                  RunThread=nullptr;
+
     timeval                 SelectTimeout;      //! select timeout is mandatory and must be greater than zero
     bool                    NonBlocking=false;  //! Non blocking flag : true non blocking - false blocking
     long                    ReadTimeout=-1;     //! Read timeout -1 means NO TIMEOUT on read for created client sockets
@@ -237,6 +264,8 @@ public:
     bool        PerfFlag=false; /* performance monitoring flag*/
     ZServerPMS* ServerPMS=nullptr;  /* performance monitor data for servers*/
 
+    bool        RunSwitch=false;
+
 //    ZServerPMS ServerPMS;
     ZThreadState_type  ServerState=ZTHS_Active;
 };// ZServerSelectBase
@@ -290,9 +319,9 @@ ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>::serverSetup
                                             (int             pPort,
                                             int              pFamily,
                                             ZAuthMethod_type      pAuthType,
-                                            ZClient_Functor       pUserFunction,
+                                            ZApplicationClient_Functor       pUserFunction,
                                             clientCancelCallback  pClientCancelRoutine,
-                                            ZAuth_Functor         pAuthenticate, // =nullptr most of the case.Replaced by ZAuthMethod_type: excepted for specific authentication (ZAuthMethod_type ZAUT_Specific)
+                                            ZAuthenticate_Functor         pAuthenticate, // =nullptr most of the case.Replaced by ZAuthMethod_type: excepted for specific authentication (ZAuthMethod_type ZAUT_Specific)
                                             const int        pMaxConnections,
                                             const int        pSelectTimeout,
                                             const bool       pNonBlocking,
@@ -302,6 +331,7 @@ ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>::serverSetup
 ZStatus wSt;
 int wRet=0;
 
+    RunSwitch=false;
     Port=pPort;
     Authenticate=pAuthenticate;
     NonBlocking = pNonBlocking;
@@ -330,8 +360,8 @@ int wRet=0;
     Family = pFamily;
     Port = htons((in_port_t)pPort.toLong());
 */
-    utf8String wHost="";
-    wSt=_ServerSocketType::zsetup(wHost, // setup socket for current host : must be an empty utfdescString for current host (loopback)
+    utf8VaryingString wHost="";
+    wSt=_ServerSocketType::zsetup(wHost, // setup socket for current host : must be an empty utf8VaryingString for current host (loopback)
                                    pPort,       // for pPort
                                    pFamily,     // with pFamily = AF_INET or AF_INET6 or AF_UNSPEC
                                    AI_PASSIVE,  // flag is : accept any incoming connection for bind purpose
@@ -383,6 +413,139 @@ int wRet=0;
 } // serverSetup
 
 
+template<class _ClientSocketType,class _ServerSocketType>
+int
+ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>::searchPort (int pBasePort , int pMaxPort)
+{
+
+utf8VaryingString wHost="";
+ZStatus wSt=ZS_ERROR;
+
+wSt=_ServerSocketType::zsetup(wHost, // setup socket for current host : must be an empty string for current host (loopback)
+                                pBasePort,       // for pPort
+                                AF_INET,     // with pFamily = AF_INET or AF_INET6 or AF_UNSPEC
+                                AI_PASSIVE,  // flag is : accept any incoming connection for bind purpose
+                                -1,          // NonBlocking : no option (default value : blocking socket)
+                                -1,         // no read timeout  (default value)
+                                -1);        // no write timeout (default value)
+
+while ((wSt!=ZS_SUCCESS)&&(pBasePort < pMaxPort))
+  {
+  pBasePort++;
+  wSt=_ServerSocketType::zsetup(wHost, // setup socket for current host : must be an empty string for current host (loopback)
+                                pBasePort,       // for pPort
+                                AF_INET,     // with pFamily = AF_INET or AF_INET6 or AF_UNSPEC
+                                AI_PASSIVE,  // flag is : accept any incoming connection for bind purpose
+                                -1,          // NonBlocking : no option (default value : blocking socket)
+                                -1,         // no read timeout  (default value)
+                                -1);        // no write timeout (default value)
+  }
+  if (wSt!=ZS_SUCCESS)
+    {
+    ZException.addToLast(" while setting up server socket");
+    return -1;
+    }
+  fprintf (stdout,"find available port <%d>\n",pBasePort);
+  return pBasePort;
+}
+template<class _ClientSocketType,class _ServerSocketType>
+ZStatus
+ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>::serverSetup
+        (int                  pPort,
+        int                   pFamily,
+        ZRunThread            pRunThreadFunction,
+        clientCancelCallback  pClientCancelRoutine,
+        const int             pMaxConnections,
+        const int             pSelectTimeout,
+        const bool            pNonBlocking,
+        const int             pReadTimeout,
+        const int             pWriteTimeout)
+{
+  ZStatus wSt;
+  int wRet=0;
+
+  RunSwitch=false;
+  Port=pPort;
+  Authenticate=nullptr;
+  NonBlocking = pNonBlocking;
+  MaxConnections = pMaxConnections;
+  if (MaxConnections<0)
+  {
+    MaxConnections = SOMAXCONN ;
+  }
+  UserFunction = nullptr;
+  RunThread = pRunThreadFunction;
+  ClientCancelCallback = pClientCancelRoutine;
+  AuthType = ZAUT_Nothing;
+  if (pSelectTimeout<1)
+  {
+    ZException.setMessage(_GET_FUNCTION_NAME_,
+        ZS_OUTBOUNDLOW,
+        Severity_Fatal,
+        "SelectTimeout must have a value greater than 0 (cannot be 0 or negative)");
+    ZException.exit_abort();
+  }
+  SelectTimeout = ::setTimevalFromMicroSeconds(pSelectTimeout);
+  ReadTimeout = pReadTimeout;
+  WriteTimeout = pWriteTimeout;
+
+
+  /* following is done within zsetup()
+    Family = pFamily;
+    Port = htons((in_port_t)pPort.toLong());
+*/
+  utf8VaryingString wHost="";
+  wSt=_ServerSocketType::zsetup(wHost, // setup socket for current host : must be an empty string for current host (loopback)
+                                pPort,       // for pPort
+                                pFamily,     // with pFamily = AF_INET or AF_INET6 or AF_UNSPEC
+                                AI_PASSIVE,  // flag is : accept any incoming connection for bind purpose
+                                -1,          // NonBlocking : no option (default value : blocking socket)
+                                -1,         // no read timeout  (default value)
+                                -1);        // no write timeout (default value)
+  if (wSt!=ZS_SUCCESS)
+  {
+    ZException.addToLast(" while setting up server socket");
+    return wSt;
+  }
+  // setting socket reuse address option
+
+
+  int wOptionValue = 1;
+  wRet=setsockopt(_ServerSocketType::Fd,SOL_SOCKET,SO_REUSEADDR,&wOptionValue,sizeof(wOptionValue));
+  if (wRet !=0)
+  {
+    ZException.getErrno(-1,
+        _GET_FUNCTION_NAME_,
+        ZS_SOCKSETUP,
+        Severity_Error,
+        "Cannot set option for socket");
+    if (__ZNETVERBOSE__)
+      fprintf(stderr,"%s>> Cannot set option for socket (SO_REUSEADDR)\n",_GET_FUNCTION_NAME_);
+    return ZS_SOCKSETUP;
+  }
+  if (__ZNETVERBOSE__)
+    fprintf (stdout,"%s>> Socket option is set to SO_REUSEADDR\n",_GET_FUNCTION_NAME_);
+
+  //-------------Bind---------------------------------
+  wRet=bind(_ServerSocketType::Fd,(struct sockaddr *)_ServerSocketType::SockAddr , _ServerSocketType::AddressLen);
+
+  if( wRet != 0)
+  {
+    ZException.getErrno(-1,      // search current errno : bind positions errno
+        _GET_FUNCTION_NAME_,
+        ZS_SOCKSETUP,
+        Severity_Error,
+        "Cannot bind socket");
+    return ZS_SOCKSETUP;
+  }
+  if (__ZNETVERBOSE__)
+    fprintf(stderr,"%s>> Socket binded\n", _GET_FUNCTION_NAME_);
+
+  //====== No read or write timeout for server socket as it will only accept connections=============
+
+  return ZS_SUCCESS;
+} // serverSetup
+
 
 template<class _ClientSocketType,class _ServerSocketType>
 ZStatus
@@ -390,9 +553,9 @@ ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>::zstartServer(void)
 {
 
     fprintf (stdout,"%s>> Creating server thread\n",_GET_FUNCTION_NAME_);
-    ServerThread= new ZThread;
+    ServerThread= new ZThread(nullptr);
     ServerThread->setIdentity("Server$root");
-    ServerThread->startNoLoop(&runServerThread,this,nullptr);
+    ServerThread->startNoLoopVariadic(&runServerThread,this,nullptr);
     fprintf (stdout,"%s>> server thread created\n",_GET_FUNCTION_NAME_);
     return ZS_SUCCESS;
 }
@@ -409,7 +572,7 @@ ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>::runServerThread(ZArg
 
 
 ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>* wServer =
-        static_cast<ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>*>(pArglist->Tab[0]);
+        static_cast<ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>*>(pArglist->Tab(0));
 ZStatus wSt=runCore (wServer);
     return wSt;
 }// runServerThread
@@ -601,7 +764,7 @@ ZStatus
 ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>::runClientThread(ZArgList *pArgList)
 {
 ZStatus wSt;
-utf8String wAuthObject;
+utf8VaryingString wAuthObject;
 // Cast appropriately Argument data from ZArgList
 
 /*    fprintf(stdout,"%s>> Arguments:\n",_GET_FUNCTION_NAME_);
@@ -609,8 +772,8 @@ utf8String wAuthObject;
             fprintf (stdout,"%ld>> <%p>\n",wi,pArgList->Tab[wi]);*/
 
     ZAuthMethod_type wAuthType = *static_cast<ZAuthMethod_type*>(pArgList->popR());
-    ZAuth_Functor wAuthenticate = reinterpret_cast<ZAuth_Functor>(pArgList->popR());
-    ZClient_Functor wClientFunction = reinterpret_cast<ZClient_Functor>(pArgList->popR());
+    ZAuthenticate_Functor wAuthenticate = reinterpret_cast<ZAuthenticate_Functor>(pArgList->popR());
+    ZApplicationClient_Functor wClientFunction = reinterpret_cast<ZApplicationClient_Functor>(pArgList->popR());
     _ClientSocketType* wSocket = static_cast<_ClientSocketType*> (pArgList->popR());
 
 
@@ -672,13 +835,13 @@ utf8String wAuthObject;
                    ZException.printUserMessage(stderr);
                    fprintf (stderr,"%s>> Terminating client thread - thread id <%ld>\n",
                             _GET_FUNCTION_NAME_,
-                            (long)ThisThread->ThreadId.get_Native_Handle());
+                            (long)getThisThread()->ThreadId.get_Native_Handle());
                     }
                 wAuthObject="Unauthorized";
         } // wSt!= ZS_SUCCESS
 
-    ThisThread->addIdentity("$");
-    ThisThread->addIdentity(wAuthObject.toCChar());
+    getThisThread()->addIdentity("$");
+    getThisThread()->addIdentity(wAuthObject.toCChar());
 
     while (wSt==ZS_SUCCESS)
         {
@@ -696,7 +859,7 @@ utf8String wAuthObject;
                                 }
 //-------Here process event queue ----------------
 
-        wSt=ThisThread->processEventQueue();
+        wSt=getThisThread()->processEventQueue();
 
         }// while true
 
@@ -705,12 +868,12 @@ utf8String wAuthObject;
 
                 fprintf(stdout,"%s>> After processing event queue, client thread <%ld> terminates with status <%s>\n",
                         _GET_FUNCTION_NAME_,
-                        (long)ThisThread->get_Native_Handle(),
+                        (long)getThisThread()->get_Native_Handle(),
                         decode_ZStatus(wSt));
                 }
 //runClientThread_end :
 // ---------here signal to server core to remove all client data --------------------
-    EndedThreads.push(ThisThread);        // push thread ptr on ended threads queue
+    EndedThreads.push(getThisThread());        // push thread ptr on ended threads queue
 
 /* ======= hereafter is no more necessary because declared exit thread routines are executed when atThreadExit (thread local) is deleted and executes its DTOR ========
 */
@@ -1097,6 +1260,7 @@ ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>::cancelOneClientFromS
     verifyClientAndKill(pClientRank);
     return;
 }// cancelOneClientFromServer
+
 template<class _ClientSocketType,class _ServerSocketType>
 void
 ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>::stopAllClients(void)
@@ -1112,13 +1276,13 @@ ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>::stopAllClients(void)
     while (ClientThreads.size()>0)
             {
             ZThread* wThread = ClientThreads.last();
-        if (ClientThreads.last()->getState()!=ZTHS_Terminated)
-                                        {
-                                        wThread->kill();    // should manage chancel signal within each client Thread
-                                        wThread->wakeup();
-                                        }
-        ClientThreads._pop();
-        ClientSockets._pop();
+            if (ClientThreads.last()->getState()!=ZTHS_Terminated)
+                                            {
+                                            wThread->kill();    // should manage chancel signal within each client Thread
+                                            wThread->wakeup();
+                                            }
+            ClientThreads._pop_nolock();
+            ClientSockets._pop_nolock();
             }
     ClientThreads.unlock();
     ClientSockets.unlock();
@@ -1288,24 +1452,33 @@ ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>::handleNewConnection(
         fprintf (stdout,"%s>Creating new client thread\n", _GET_FUNCTION_NAME_);
         }
 
-    ZThread* wThread = new ZThread;
+    ZThread* wThread = new ZThread(ServerThread); /* main server has nullptr as Father */
     wThread->setIdentity("Client");
-
     wClientSocket->Thread = wThread; // cross reference to ZThread object must be indicated on ZSocketSelect
     wClientSocket->Server = static_cast<ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>*>(this);   // cross reference to Server instance
+
 
    threadRoutine *wCancelRoutine =new threadRoutine(ClientCancelCallback,wClientSocket,nullptr);
    wThread->ExitRoutinesQueue.push(wCancelRoutine);
 
-   if (wThread->MainFunctionArguments!=nullptr)
-                                delete wThread->MainFunctionArguments;
+   if (wThread->ArgList!=nullptr)
+          delete wThread->ArgList;
 
-    wThread->startNoLoopVariadic(&runThread,
-                          wClientSocket,
-                          UserFunction,
-                          Authenticate,
-                          &AuthType,
-                          nullptr);
+
+   if (RunThread==nullptr)
+    wThread->startNoLoopVariadic(&defaultRunThread,
+                                  wClientSocket,
+                                  UserFunction,
+                                  Authenticate,
+                                  &AuthType,
+                                  nullptr);
+   else
+     wThread->startNoLoopVariadic(RunThread,
+                                 wClientSocket,
+                                 nullptr,
+                                 nullptr,
+                                 &AuthType,
+                                 nullptr);
 
 
 /*    if (!wThread->_start((void*(*)(void*))&runThread,wClientArgument))
@@ -1348,30 +1521,38 @@ ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>::handleNewConnection(
  */
 template<class _ClientSocketType, class _ServerSocketType>
 ZStatus
-ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>::runThread(ZArgList *pArgList)
+ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>::defaultRunThread(ZArgList *pArgList)
 {
 ZStatus     wSt;
-utf8String  wAuthObject;
+utf8VaryingString  wAuthObject;
+ZDataBuffer wReturn;
 
 // Cast appropriately Argument data from ZArgList
 
-  if (pArgList->count() < 3)
+  if (pArgList->count() < 1)
       {
-      fprintf(stderr,"ZServerSelectAbstract::runThread-F-IVARGCOUNT Invalid arguments count <%d> while at least 3 was expected.\n",
+      fprintf(stderr,"ZServerSelectAbstract::runThread-E-IVARGCOUNT Invalid arguments count <%d> while at least 1 was expected.\n",
           pArgList->count());
       return ZS_INVVALUE;
       }
-    ZThread*wThread=ThisThread;
-    _ClientSocketType* wSocket = static_cast<_ClientSocketType*> (pArgList->Tab[0]);
-    ZClient_Functor wClientFunction = reinterpret_cast<ZClient_Functor>(pArgList->Tab[1]);
-    ZAuthMethod_type wAuthType = *static_cast<ZAuthMethod_type*>(pArgList->Tab[2]);
+  if  (pArgList->count() < 3)
+      {
+      fprintf(stdout,"ZServerSelectAbstract::runThread-I-NOAUTH no authentication routine and/or authentication mode specified : no authentication will be processed.\n");
+      wAuthObject = "noauth";
+      return ZS_SUCCESS;
+      }
 
-/*    if (pArgList->count() > 4)
-        zbs::ZArgList* wArgList= reinterpret_cast<zbs::ZArgList*>(pArgList->popR());
-    if (pArgList->count() > 3)
-        ZAuth_Functor wAuthenticate = reinterpret_cast<ZAuth_Functor>(pArgList->popR());
-*/
- //   _ClientSocketType* wSocket = static_cast<_ClientSocketType*> (pArgList->popR());
+    ZThread*wThread=getThisThread();
+      _ClientSocketType* wSocket = static_cast<_ClientSocketType*> (pArgList->Tab(0));
+
+    if (pArgList->Tab(1)==nullptr)
+      {
+      fprintf(stdout,"ZServerSelectAbstract::runThread-I-NOAUTH no authentication routine specified : no authentication will be processed.\n");
+      wAuthObject = "noauth";
+      return ZS_SUCCESS;
+      }
+    ZApplicationClient_Functor wClientFunction = reinterpret_cast<ZApplicationClient_Functor>(pArgList->Tab(1));
+      ZAuthMethod_type wAuthType = *static_cast<ZAuthMethod_type*>(pArgList->Tab(2));
 
 
     switch (wAuthType)
@@ -1397,10 +1578,10 @@ utf8String  wAuthObject;
             }
         case ZAUT_Specific:
           {
-          ZAuth_Functor wAuthenticate;
-          if (pArgList->count() < 5)
+          ZAuthenticate_Functor wAuthenticate;
+//          if (pArgList->count() < 5)
 //          zbs::ZArgList* wArgList= reinterpret_cast<zbs::ZArgList*>(pArgList->Tab[4]);
-          wAuthenticate = reinterpret_cast<ZAuth_Functor>(pArgList->Tab[3]);
+          wAuthenticate = reinterpret_cast<ZAuthenticate_Functor>(pArgList->Tab(3));
           wSt= (*wAuthenticate) (wSocket,&wAuthObject,pArgList);
           break;
           }
@@ -1409,6 +1590,7 @@ utf8String  wAuthObject;
             if (__ZNETVERBOSE__)
                     fprintf(stdout,
                             "%s>> no authentication requested : connection accepted\n",_GET_FUNCTION_NAME_);
+            wAuthObject = "noauth";
             wSt= ZS_SUCCESS;
             break;
             }
@@ -1430,13 +1612,22 @@ utf8String  wAuthObject;
                    ZException.printUserMessage(stderr);
                    fprintf (stderr,"%s>> Wrong authentication return status : Terminating client console thread - thread id <%ld>\n",
                             _GET_FUNCTION_NAME_,
-                            (long)ThisThread->get_Native_Handle());
+                            (long)getThisThread()->get_Native_Handle());
                     }
         wAuthObject="Unauthorized";
         } // wSt!= ZS_SUCCESS
 
-    ThisThread->addIdentity("$");
-    ThisThread->addIdentity(wAuthObject.toCChar());
+    getThisThread()->addIdentity("$");
+    getThisThread()->addIdentity(wAuthObject.toCChar());
+
+    if (wSt==ZS_SUCCESS)
+    {
+      ZStatusBase wSt1=wSt;
+      wSt1=reverseByteOrder_Conditional<ZStatusBase>(wSt1);
+      wReturn.setData(&wSt1,sizeof(ZStatusBase));
+      wReturn.appendText(" loggin accepted.");
+      wSt=wSocket->zbasewrite(wReturn);
+    }
 
     while (wSt==ZS_SUCCESS)
     {
@@ -1457,7 +1648,7 @@ utf8String  wAuthObject;
 //-------Here process event queue from server main thread----------------
 
 
-        wSt=ThisThread->processEventQueue();
+        wSt=getThisThread()->processEventQueue();
         if (wSt!=ZS_SUCCESS)
                     return wSt;
 //                    wExitThread = true ;
@@ -1475,7 +1666,7 @@ utf8String  wAuthObject;
 
         // ---------here signal to main process to remove all client data --------------------
             EndedThreads.lock();
-            EndedThreads.push(ThisThread);        // push thread ptr on ended threads queue
+            EndedThreads.push(getThisThread());        // push thread ptr on ended threads queue
             EndedThreads.unlock();
 
 //            wArgument->Socket->zclose();
@@ -1484,7 +1675,7 @@ utf8String  wAuthObject;
 //      wThread->ExitFunction(wThread->ExitArguments); // socket close must be made in ExitFunction
         /*    wThread->setState(ZTHS_Terminated);
             exit (wSt);*/
-//            ThisThread->exitThread(wSt);
+//            getThisThread()->exitThread(wSt);
     return wSt;
 }// runThread
 
@@ -1492,7 +1683,7 @@ utf8String  wAuthObject;
 
 template <class _ClientSocketType>
 ZStatus
-Authenticate_main(_ClientSocketType*pSocket,ZAuthMethod_type pAuthType,ZStatus (*pAuthenticate) (_ClientSocketType*,utfdescString*),utfdescString* pAuthObject )
+Authenticate_main(_ClientSocketType*pSocket,ZAuthMethod_type pAuthType,ZStatus (*pAuthenticate) (_ClientSocketType*,utf8VaryingString*),utf8VaryingString* pAuthObject )
 {
 ZStatus wSt;
 switch (pAuthType)
@@ -1618,7 +1809,7 @@ ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>::getPMSreportAll(ZDat
         ClientSockets[wi]->SocketPMS->getSocketReport(wOutput);
         pOutput += wOutput;
     }
-    return pOutput.DataChar;
+    return pOutput.Data;
 }// PMSreportAll
 
 template<class _ClientSocketType, class _ServerSocketType>
@@ -1641,7 +1832,7 @@ ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>::getPMSreportClient(l
             {
             snprintf(wOutBuf,cst_outbuf," no client with rank %ld can be found.\n",pRank);
             pOutput += wOutBuf;
-            return pOutput.DataChar;
+            return pOutput.Data;
             }
     snprintf(wOutBuf,cst_outbuf,
                 " Client rank %ld Thread id <%ld>\n"
@@ -1652,7 +1843,7 @@ ZServerSelectAbstract<_ClientSocketType,_ServerSocketType>::getPMSreportClient(l
     pOutput += wOutBuf;
     ClientSockets[pRank]->SocketPMS->getSocketReport(wZDBOut);
     pOutput += wZDBOut;
-    return pOutput.DataChar;
+    return pOutput.Data;
 
 }// PMSreportClient
 

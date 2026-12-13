@@ -8,7 +8,7 @@
 #include <string.h>
 
 
-#include <ztoolset/zutfstrings.h>
+#include <ztoolset/utfvaryingstring.h>
 
 #include <zmail/zmailcommon.h>
 
@@ -27,40 +27,40 @@ public:
   ~ZSmtp();
 
 
-    ZStatus smtpSSLAuthenticate(const utf8String &pUsername,
-                                const utf8String &pPassword,
+    ZStatus smtpSSLAuthenticate(const utf8VaryingString &pUsername,
+                                const utf8VaryingString &pPassword,
                                 const SSLFileFormat_type pFormat=SFF_PEM);
 
-    ZStatus sendSimpleMail(utf8String &pMailBody,
-                        const utf8String &pSubject,
-                        const utf8String &pFrom,
-                        const utf8String &pTo);
+    ZStatus sendSimpleMail(utf8VaryingString &pMailBody,
+                        const utf8VaryingString &pSubject,
+                        const utf8VaryingString &pFrom,
+                        const utf8VaryingString &pTo);
 
-    ZStatus sendMimeMail(const utf8String &pFrom,
-                          const utf8String &pTo,
-                          const utf8String &pSubject,
-                          const utf8String &pMailBody,
+    ZStatus sendMimeMail(const utf8VaryingString &pFrom,
+                          const utf8VaryingString &pTo,
+                          const utf8VaryingString &pSubject,
+                          const utf8VaryingString &pMailBody,
                           const uriString *pAttachmentFile,
                           int pOptions);
-    ZStatus sendMimeMailOld(const utf8String &pFrom,
-                            const utf8String &pTo,
-                            const utf8String &pSubject,
-                            const utf8String &pMailBody,
+    ZStatus sendMimeMailOld(const utf8VaryingString &pFrom,
+                            const utf8VaryingString &pTo,
+                            const utf8VaryingString &pSubject,
+                            const utf8VaryingString &pMailBody,
                             const uriString &pAttachmentFile,
                             int pOptions);
 
-    ZStatus sendMimeMailMulti(const utf8String &pFrom,
-                              zbs::ZArray<utf8String> &pTos,
-                              const utf8String &pSubject,
-                              const utf8String &pMailBody,
+    ZStatus sendMimeMailMulti(const utf8VaryingString &pFrom,
+                              zbs::ZArray<utf8VaryingString> &pTos,
+                              const utf8VaryingString &pSubject,
+                              const utf8VaryingString &pMailBody,
                               zbs::ZArray<uriString> &pAttachments,
                               int     pOptions);
     ZStatus smtpSendAttachement(const uriString &pAttachmentFile);
 
 //    ZStatus readFromSocket(char *wBuffer,size_t wBufSize);
-//    ZStatus setup(const utf8String &pHostName, int pPort = 465, bool pNonBlocking=false, int pTimeout = 30000);
+//    ZStatus setup(const utf8VaryingString &pHostName, int pPort = 465, bool pNonBlocking=false, int pTimeout = 30000);
 
-/*    ZStatus setup(const utf8String &pHostName,
+/*    ZStatus setup(const utf8VaryingString &pHostName,
                   int pZSMOP,
                   int pPort ,
                   const char* pLogFile=nullptr,
@@ -72,13 +72,13 @@ public:
 
 
 
-    ZStatus smtpSendInstruction(const utf8String& pCommand, const int pExpected);
-    ZStatus smtpSSLSendWithReply(const utf8String& pCommand, const int pExpected, int &pResponse);
+    ZStatus smtpSendInstruction(const utf8VaryingString& pCommand, const int pExpected);
+    ZStatus smtpSSLSendWithReply(const utf8VaryingString& pCommand, const int pExpected, int &pResponse);
     ZStatus smtpSSLReadResponse(const int pExpected, int &pResponse);
 
-    void analyzeEHLO(utf8String &pResponse);
+    void analyzeEHLO(utf8VaryingString &pResponse);
 
- /*   ZStatus smtpSSLSend(const utf8String& pCommand);
+ /*   ZStatus smtpSSLSend(const utf8VaryingString& pCommand);
     ZStatus smtpSSLSendHugeByChunks(ZDataBuffer& pContent);
     ZStatus smtpSSLSendHuge(ZDataBuffer& pContent);
 
@@ -108,9 +108,9 @@ public:
 
     ssize_t ChunkSize=-1;
 
-    utf8String ServerResponse;
+    utf8VaryingString ServerResponse;
     size_t ServerMaxSize=65635;
-    utf8String ServerAddress;
+    utf8VaryingString ServerAddress;
     bool  ServerUtf8Capable=false;
 
 
@@ -120,9 +120,9 @@ private:
 
     bool Authenticated = false;
 
-    utf8String Command;
+    utf8VaryingString Command;
     int SmtpCode=0;
-    utf8String SmtpMessage;
+    utf8VaryingString SmtpMessage;
 
     bool        PerformanceTrack = false;
     int         ZSMOP = ZSMOP_Nothing;  // refer to ZSmtpOption

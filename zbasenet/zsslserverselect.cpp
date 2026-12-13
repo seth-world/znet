@@ -215,9 +215,9 @@ ZSSLServerSelect::SSLserverSetup(const char *pCertFilename,
                               int pPort,
                               int pFamily,
                               ZAuthMethod_type pAuthType,
-                              ZServerSelectAbstract<ZSSLSocketSelect,ZSSLServerSocket>::ZClient_Functor pUserFunction,
+                              ZSSLClient_Functor pUserFunction,
                               clientCancelCallback pClientCancelRoutine,
-                              ZServerSelectAbstract<ZSSLSocketSelect,ZSSLServerSocket>::ZAuth_Functor pAuthenticate,
+                              ZSSLAuth_Functor      pAuthenticate,
                               const int pMaxConnections,
                               const int pSelectTimeout,
                               bool      pNonBlocking,
@@ -282,7 +282,7 @@ ZSSLServerSelect::zstartServer(void)
 {
 
     fprintf (stdout,"%s>> Creating server thread\n",_GET_FUNCTION_NAME_);
-    ServerThread= new ZThread;
+    ServerThread= new ZThread(nullptr); /* main server has nullptr as Father */
     ServerThread->setIdentity("Server$root");
     ServerThread->startNoLoopVariadic(&ZSSLServerSelect::runServerThread,this,nullptr);
     fprintf (stdout,"%s>> server thread created\n",_GET_FUNCTION_NAME_);
@@ -300,7 +300,7 @@ ZSSLServerSelect::runServerThread(ZArgList*pArglist)
 {
 
 ZSSLServerSelect* wServer =
-        static_cast<ZSSLServerSelect*>(pArglist->Tab[0]);
+        static_cast<ZSSLServerSelect*>(pArglist->Tab(0));
 ZStatus wSt=runCore (wServer);
     return wSt;
 }// runServerThread
@@ -707,7 +707,7 @@ int wRet=0;
             }
     if (__ZNETVERBOSE__)
             {
-            utfdescString wAddressToPrint;
+            utf8VaryingString wAddressToPrint;
             fprintf (stdout,"%s>> Server is accepting a new connection from node <%s>\n",
                      _GET_FUNCTION_NAME_,
                      inet_ntop(wSSLClientSocket->AddressBulk.sin6_family,

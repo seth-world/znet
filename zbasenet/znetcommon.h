@@ -1,8 +1,8 @@
 #ifndef ZNETCOMMON_H
 #define ZNETCOMMON_H
 
-#include <zconfig.h>
-
+#include "config/zconfig_network.h"
+#include <openssl/sha.h>
 /**
   * This file contains the network common content and authentication.
   *
@@ -23,18 +23,15 @@
   *
   */
 
+#include <config/zconfig_network.h>
 
 #include <stdint.h>
-#include <ztoolset/zutfstrings.h>
+#include <ztoolset/utfvaryingstring.h>
 #include <ztoolset/zerror.h>
 #include <ztoolset/zexceptionmin.h>
 #include<arpa/inet.h> //inet_addr
 
-#include <zconfig_network.h>
-
-
-
-
+using namespace zbs ;
 
 typedef uint16_t ZProtocol_base;
 
@@ -62,7 +59,7 @@ struct ZHAT
     uint8_t Type;
     ZHAT() {Type = (uint8_t)ZHAT_Nothing;}
     const char *decode(void);
-    ZHAT &encode(utf8_t *pString) ;
+    ZHAT &encode(const utf8_t *pString) ;
 
 
     ZHAT& operator = (ZHostAddressType pType) {Type=(uint8_t)pType; return *this;}
@@ -73,19 +70,19 @@ struct ZHAT
     bool operator == (ZHostAddressType& pZHAT) {return (Type == pZHAT) ;}
     bool operator & (ZHostAddressType& pZHAT) {return (Type & pZHAT) ;}
     bool is(ZHostAddressType& pZHAT) {return ((Type & pZHAT)==pZHAT) ;}
-
+/*
 #ifdef QT_CORE_LIB
     ZHAT &encode(QString &pString)
     {
-        utfdescString wString;
-        wString=(const utf8_t*)pString.toUtf8().data_ptr();
+        utf8VaryingString wString;
+        wString=pString.toUtf8().data();
         wString.Trim();
         return encode(wString.toString());
     }
     ZHAT& operator = (QString &pString) {return encode(pString);}
 
 #endif // QT_CORE_LIB
-
+*/
     bool is(ZHostAddressType pType) {return (Type&pType);}
 
     uint8_t toInt(void) {return Type;}
@@ -93,7 +90,7 @@ struct ZHAT
     uint8_t operator << (uint8_t pType,ZHAT pZHAT) {pType=pZHAT.Type; return pType;}
 
 private:
-    utfdescString  Buf ;
+    utf8VaryingString  Buf ;
 };
 
 char * decode_ZJP (const ZProtocol_base pOperation);
@@ -103,8 +100,8 @@ struct ZProtocol
 //public:
     ZProtocol_base Protocol;
     ZProtocol() {Protocol = (ZProtocol_base)ZP_Nothing;}
-    const char *decode(void);
-    ZProtocol &encode(const char *pString) ;
+    utf8VaryingString decode(void);
+    ZProtocol encode (const utf8VaryingString& pString);
 
     ZProtocol& operator = (ZProtocol pProtocol) {Protocol=(ZProtocol_base)pProtocol.Protocol; return *this;}
     ZProtocol& operator = (const ZProtocol_base pProtocol) {Protocol=(ZProtocol_base)pProtocol; return *this;}
@@ -114,26 +111,7 @@ struct ZProtocol
     ZProtocol_base toInt(void) {return Protocol;}
 
 
-private:
-    utfdescString  Buf ;
 };
-
-
-
-
-
-/**
- * @brief ZAuthenticate_base authentication method for a server
- * @param pUsername user name B64 coded
- * @param pPassword password B64 coded
- * @return
- */
-ZStatus
-ZAuthenticate_system(ZDataBuffer &pUsername,ZDataBuffer &pPassword);
-#ifdef __USE_LDAP__
-ZStatus
-ZAuthenticate_LDAP(ZDataBuffer &pUsername,ZDataBuffer &pPassword,const char* pLDAPHostName,const int pLDAPPort);
-#endif // __USE_LDAP__
 
 #endif // ZNETCOMMON_H
 

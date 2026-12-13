@@ -2,7 +2,7 @@
 #define ZMAILCOMMON_H
 #include <ztoolset/zstatus.h>
 #include <ztoolset/zdatabuffer.h>
-#include <ztoolset/zutfstrings.h>
+#include <ztoolset/utfvaryingstring.h>
 /*
 enum zmail_status_type {
   zmail_nothing                           =     0,
@@ -35,21 +35,26 @@ struct ZMailBoxStat {
 
 bool isnumericdigit(char *pBuf, int pSize=-1);
 char* getImapError(char * pBuf);
+/*
 ZStatus
-analyzeImapResponse(const ZDataBuffer &pBuffer,int &pSequenceNum,utfcodeString &pSequence,utfcodeString& pImapCode,utfmessageString&pImapMessage);
+analyzeImapResponse(const ZDataBuffer &pBuffer,
+                    int &pSequenceNum,
+                    utf8VaryingString &pSequence,
+                    utf8VaryingString& pImapCode,
+                    utf8VaryingString&pImapMessage);
 
 ZStatus
-analyzeImapResponse(const utf8String &pBuffer,
-                    utf8String &pSequence,
-                    utf8String &pImapCode,
-                    utf8String &pImapMessage);
+analyzeImapResponse(const utf8VaryingString &pBuffer,
+                    utf8VaryingString &pSequence,
+                    utf8VaryingString &pImapCode,
+                    utf8VaryingString &pImapMessage);
 
-
+*/
 
 //ZStatus analyzeImapResponse(const char *pBuffer,int &pNum,char *pErrorCode,char *pErrorMessage);
 //int getSequence (const char *pBuffer, utfcodeString &pSequence, char *&pPtrNext);
 const char*
-getSequence (utf8String& pBuffer, utf8String& pSequence);
+getSequence (utf8VaryingString& pBuffer, utf8VaryingString& pSequence);
 
 char* getSmtpError(char * pBuf);
 

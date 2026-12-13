@@ -39,9 +39,9 @@ bool ZHost::isLocalHost()
   return false;
 }//isLocalHost
 
-ZArray<utf8String> ZHost::getHostList()
+ZArray<utf8VaryingString> ZHost::getHostList()
 {
-  ZArray<utf8String> wReturn;
+  ZArray<utf8VaryingString> wReturn;
   sethostent(1);
   hostent* wHEnt =nullptr;
   while ((wHEnt=gethostent())!=nullptr)
@@ -49,6 +49,41 @@ ZArray<utf8String> ZHost::getHostList()
   endhostent();
   return wReturn;
 }
+
+#include <ztoolset/utfvaryingstring.h>
+#include <netdb.h>
+
+ZHost
+ZHost::getCurrentHostName()
+{
+  ZHost wReturn;
+  char wHostName[256];
+  char *wAddress;
+  struct hostent *host_entry;
+  int wRet;
+  wRet = gethostname(wHostName, sizeof(wHostName)); //find the host name
+  host_entry = gethostbyname(wHostName); //find host information
+  wAddress = inet_ntoa(*((struct in_addr*) host_entry->h_addr_list[0])); //Convert into IP string
+
+  wReturn=wHostName;
+  return wReturn;
+}
+utf8VaryingString
+ZHost::getCurrentHostAddress()
+{
+  utf8VaryingString wReturn;
+  char wHostName[256];
+  char *wAddress;
+  struct hostent *host_entry;
+  int wRet;
+  wRet = gethostname(wHostName, sizeof(wHostName)); //find the host name
+  host_entry = gethostbyname(wHostName); //find host information
+  wAddress = inet_ntoa(*((struct in_addr*) host_entry->h_addr_list[0])); //Convert into IP string
+
+  wReturn=wAddress;
+  return wReturn;
+}
+
 
 
 #ifdef __USE_LINUX__
@@ -122,7 +157,7 @@ zbs::ZArray<ZHostAddress> ZHost::getHostAddresses()
  */
 bool ZHost::ping ()
 {
-  utf8String wPing ;
+  utf8VaryingString wPing ;
   wPing.sprintf("ping -c1 -s1 %s > /dev/null 2>&1",toCChar());
 
   int x = system(wPing.toCChar());

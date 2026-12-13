@@ -5,7 +5,7 @@
 //#include <zbasenet/zsslsocket.h>
 #include <zbasenet/zsslabstract.h>
 
-
+class ZaiErrors;
 
 /**
  * @brief The ZSSLClientSocket class This object is used by a remote client to initiate
@@ -27,6 +27,7 @@ public:
     using ZClientSocket::zshutdown;
     using ZSSLAbstract::zbaseread;
     using ZSSLAbstract::zbasewrite;
+    using ZClientSocket::isActive;
 
     /**
      * @brief SSLclientSetup
@@ -38,7 +39,7 @@ public:
      * @param pWriteTimeout   idem for writing
      * @return a ZStatus
      */
-    ZStatus SSLclientSetup(const utf8String &pAddress,
+    ZStatus SSLclientSetup(const utf8VaryingString &pAddress,
                            int pPort,
                            int pFamily=AF_UNSPEC,
                            bool pNonBlocking=false,
@@ -93,6 +94,8 @@ public:
                           const char*pPeerCertificate=nullptr,
                           const SSLFileFormat_type pFormat=SFF_PEM)
                     {return SSLclientConnect(pUsername,pPassword,pPeerCertificate,pFormat);}
+    ZStatus SSLclientConnectNoAuthentication( const char *pPeerCertificate=nullptr,
+                                              const SSLFileFormat_type pFormat=SFF_PEM);
 #ifdef __USE_LDAP__
     ZStatus SSLclientConnectLDAP( ZDataBuffer &pUsername, ZDataBuffer &pPassword);
     ZStatus clientConnectLDAP(ZDataBuffer &pUsername, ZDataBuffer &pPassword) {return SSLclientConnectLDAP(pUsername,pPassword);}
@@ -106,22 +109,22 @@ public:
     {
       return ZSSLAbstract::zwrite(pBuffer,pSizeWritten);
     }
-    ZStatus zread (utf8String& pBuffer,const size_t pSizeToRead)
+    ZStatus zread (utf8VaryingString& pBuffer,const size_t pSizeToRead)
     {
       return ZSSLAbstract::zread(pBuffer,pSizeToRead);
     }
-    ZStatus zwrite(const utf8String& pBuffer,ssize_t& pSizeWritten)
+    ZStatus zwrite(const utf8VaryingString& pBuffer,ssize_t& pSizeWritten)
     {
       return ZSSLAbstract::zwrite(pBuffer,pSizeWritten);
     }
-    ZStatus zwrite (const utf8String&& pBuffer,ssize_t& pSizeWritten)
+    ZStatus zwrite (const utf8VaryingString&& pBuffer,ssize_t& pSizeWritten)
     {
-      return ZSSLAbstract::zwrite((const utf8String&)pBuffer,pSizeWritten);
+      return ZSSLAbstract::zwrite((const utf8VaryingString&)pBuffer,pSizeWritten);
     }
-    ZStatus zclose()
+    ZStatus zclose(ZaiErrors* pErrorLog)
         {
         cleanup_openssl();
-        return ZSocket::zclose();
+        return ZSocket::zclose(pErrorLog);
         }
     ZStatus zshutdown()
         {
@@ -154,6 +157,7 @@ public:
   using ZBaseClientSocket::zshutdown;
   using ZSSLAbstract::zbaseread;
   using ZSSLAbstract::zbasewrite;
+  using ZBaseClientSocket::isActive;
 
   /**
      * @brief SSLclientSetup
@@ -165,36 +169,12 @@ public:
      * @param pWriteTimeout   idem for writing
      * @return a ZStatus
      */
-  ZStatus SSLclientSetup(utfdescString &pAddress,
+  ZStatus SSLclientSetup(const utf8VaryingString & pAddress,
       int pPort,
       int pFamily=AF_UNSPEC,
       bool pNonBlocking=false,
       const long pReadTimeout=__CLIENTREADTIMEOUT_MILLISECONDS__,
       const long pWriteTimeout=__CLIENTWRITETIMEOUT_MILLISECONDS__);
-
-
-
-  ZStatus SSLclientSetup(const char* pAddress,
-      int pPort,
-      int pFamily=AF_UNSPEC,
-      bool pNonBlocking=false,
-      const long pReadTimeout=__CLIENTREADTIMEOUT_MILLISECONDS__,
-      const long pWriteTimeout=__CLIENTWRITETIMEOUT_MILLISECONDS__)
-  {
-
-    utfdescString wAddress;
-    wAddress=(const utf8_t*)pAddress;
-    return SSLclientSetup(
-        wAddress,
-        pPort,
-        pFamily,
-        pNonBlocking,
-        pReadTimeout,
-        pWriteTimeout);
-
-
-  }
-
 
 
   /**
@@ -223,35 +203,38 @@ public:
       const char*pPeerCertificate=nullptr,
       const SSLFileFormat_type pFormat=SFF_PEM)
   {return SSLclientConnect(pUsername,pPassword,pPeerCertificate,pFormat);}
+
+  ZStatus SSLclientConnectNoAuthentication( const char *pPeerCertificate=nullptr,
+                                            const SSLFileFormat_type pFormat=SFF_PEM);
 #ifdef __USE_LDAP__
   ZStatus SSLclientConnectLDAP( ZDataBuffer &pUsername, ZDataBuffer &pPassword);
   ZStatus clientConnectLDAP(ZDataBuffer &pUsername, ZDataBuffer &pPassword) {return SSLclientConnectLDAP(pUsername,pPassword);}
 #endif // __USE_LDAP__
 
-  ZStatus zread (ZDataBuffer& pBuffer)
+  ZStatus zread (ZDataBuffer& pBuffer,ZaiErrors* pErrorLog)
   {
-    return zbaseread(pBuffer);
+    return ZBaseClientSocket::zbaseread(pBuffer,pErrorLog);
   }
-  ZStatus zwrite(const ZDataBuffer& pBuffer)
+  ZStatus zwrite(const ZDataBuffer& pBuffer,ZaiErrors* pErrorLog)
   {
-    return zbasewrite(pBuffer);
+    return ZBaseClientSocket::zbasewrite(pBuffer,pErrorLog);
   }
-  ZStatus zbasewrite (const ZDataBuffer&& pBuffer)
+  ZStatus zbasewrite (const ZDataBuffer&& pBuffer,ZaiErrors* pErrorLog)
   {
-    return zbasewrite((const ZDataBuffer&)pBuffer);
+    return ZBaseClientSocket::zbasewrite(pBuffer, pErrorLog);
   }
-  ZStatus zwrite(const utf8String& pBuffer)
+  ZStatus zwrite(const utf8VaryingString& pBuffer,ZaiErrors* pErrorLog)
   {
-    return zbasewrite(pBuffer);
+    return ZBaseClientSocket::zbasewrite(pBuffer,pErrorLog);
   }
-  ZStatus zbasewrite (const utf8String&& pBuffer)
+  ZStatus zbasewrite (const utf8VaryingString&& pBuffer,ZaiErrors* pErrorLog)
   {
-    return zbasewrite(pBuffer);
+    return ZBaseClientSocket::zbasewrite(pBuffer,pErrorLog);
   }
-  ZStatus zclose()
+  ZStatus zclose(ZaiErrors* pErrorLog)
   {
     cleanup_openssl();
-    return ZSocket::zclose();
+    return ZSocket::zclose(pErrorLog);
   }
   ZStatus zshutdown()
   {

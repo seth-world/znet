@@ -1,8 +1,11 @@
 #ifndef ZCLIENTSOCKET_H
 #define ZCLIENTSOCKET_H
 
+#include "zbasesocket.h"
 
-#include <zbasenet/zbasesocket.h>
+using namespace zbs;
+
+namespace zbs {
 
 /**
  * @brief The ZClientSocket class this socket is used to simply connect to a remote server without using ZBase protocol
@@ -12,36 +15,23 @@
 class ZClientSocket : public ZSocket
 {
 public:
-  typedef ZSocket _Base;
+
   ZClientSocket();
-  ZStatus clientSetup(const utf8String &pAddress,
+  ZStatus clientSetup(const utf8VaryingString &pAddress,
                       int pPort,
                       int pFamily=AF_INET,
-                      bool pBlocking=false,
+                      bool pNonBlocking=false,
                       const long pReadTimeout=__CLIENTREADTIMEOUT_MILLISECONDS__,
                       const long pWriteTimeout=__CLIENTWRITETIMEOUT_MILLISECONDS__);
 
 
-  ZStatus clientSetup(const utf8_t*pAddress,
-      const utf8_t*pPort,
-      int pFamily=AF_INET,
-      bool pBlocking=false,
-      const long pReadTimeout=__CLIENTREADTIMEOUT_MILLISECONDS__,
-      const long pWriteTimeout=__CLIENTWRITETIMEOUT_MILLISECONDS__)
-  {
-    utfdescString wAddress;
-    wAddress= pAddress ;
-    utfdescString wPort ;
-    wPort = pPort;
-    return clientSetup(pAddress,pPort,pFamily,pBlocking,pReadTimeout,pWriteTimeout);
-  }
 
-  ZStatus clientConnect(utf8String &pUsername, utf8String &pPassword);
+  ZStatus clientConnect(const utf8VaryingString &pUsername,const utf8VaryingString &pPassword, ZaiErrors* pErrorLog);
+  ZStatus clientConnectNoAuthentication();
   //#ifdef __USE_LDAP__
-  ZStatus clientConnectLDAP(utf8String &pDomain, utf8String &pUsername, utf8String &pPassword);
+  ZStatus clientConnectLDAP(const utf8VaryingString &pDomain, const  utf8VaryingString &pUsername, const utf8VaryingString &pPassword, ZaiErrors *pErrorLog);
   //#endif // __USE_LDAP__
 
-  utfdescString StringAddress;
 };// ZClientSocket
 
 
@@ -54,36 +44,24 @@ public:
 class ZBaseClientSocket : public ZBaseSocket
 {
 public:
-  typedef ZBaseSocket _Base;
+
   ZBaseClientSocket();
-  ZStatus clientSetup(utfdescString &pAddress,
-      int pPort,
-      int pFamily=AF_INET,
-      bool pBlocking=false,
-      const long pReadTimeout=__CLIENTREADTIMEOUT_MILLISECONDS__,
-      const long pWriteTimeout=__CLIENTWRITETIMEOUT_MILLISECONDS__);
+  ZStatus clientSetup(const utf8VaryingString &pAddress,
+                      int pPort,
+                      int pFamily=AF_INET,
+                      bool pBlocking=false,
+                      const long pReadTimeout=__CLIENTREADTIMEOUT_MILLISECONDS__,
+                      const long pWriteTimeout=__CLIENTWRITETIMEOUT_MILLISECONDS__);
+
+  ZStatus clientConnect(const utf8VaryingString &pUsername, const utf8VaryingString &pPassword, ZaiErrors *pErrorLog);
+  ZStatus clientConnectNoAuthentication();
+
+  ZStatus clientConnectLDAP(const utf8VaryingString &pDomain,const utf8VaryingString &pUsername, const utf8VaryingString &pPassword);
 
 
-  ZStatus clientSetup(const utf8_t*pAddress,
-      const utf8_t*pPort,
-      int pFamily=AF_INET,
-      bool pBlocking=false,
-      const long pReadTimeout=__CLIENTREADTIMEOUT_MILLISECONDS__,
-      const long pWriteTimeout=__CLIENTWRITETIMEOUT_MILLISECONDS__)
-  {
-    utfdescString wAddress;
-    wAddress= pAddress ;
-    utfdescString wPort ;
-    wPort = pPort;
-    return clientSetup(pAddress,pPort,pFamily,pBlocking,pReadTimeout,pWriteTimeout);
-  }
-
-  ZStatus clientConnect(ZDataBuffer &pUsername, ZDataBuffer &pPassword);
-  //#ifdef __USE_LDAP__
-  ZStatus clientConnectLDAP(utf8String &pDomain, utf8String &pUsername, utf8String &pPassword);
-  //#endif // __USE_LDAP__
-
-  utfdescString StringAddress;
+  utf8VaryingString StringAddress;
 };// ZClientSocket
+
+} // namespace zbs
 
 #endif // ZCLIENTSOCKET_H

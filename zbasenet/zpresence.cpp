@@ -1,10 +1,12 @@
-#include <zbasenet/zpresence.h>
+#include "zbasenet/zpresence.h"
+
+using namespace zbs;
 
 ZPresence::ZPresence()
 {
 }
 
-ZStatus ZPresence::exists(const utf8String& pHost,const int pPort)
+ZStatus ZPresence::exists(const utf8VaryingString& pHost,const int pPort)
 {
   ZSocket wSocket;
 

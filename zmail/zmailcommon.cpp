@@ -8,7 +8,7 @@
 //#include <ztoolset/zexceptionmin.h>
 
 
-//#include <ztoolset/zutfstrings.h>
+//#include <ztoolset/utfvaryingstring.h>
 //#include <ztoolset/zdatabuffer.h>
 
 bool isnumericdigit(char *pBuf,int pSize)
@@ -25,7 +25,7 @@ bool isnumericdigit(char *pBuf,int pSize)
 
 /** imap sequence "A0001 command..." */
 const char*
-getSequence (utf8String &pBuffer, utf8String& pSequence)
+getSequence (utf8VaryingString &pBuffer, utf8VaryingString& pSequence)
 {
 //  pSeqnum=0;
     char wSeq[20];    
@@ -59,7 +59,7 @@ getSequence (utf8String &pBuffer, utf8String& pSequence)
 ZStatus
 analyzeImapResponse(const ZDataBuffer &pBuffer,int &pSequenceNum,utfcodeString& pSequence,utfcodeString& pImapCode,utfmessageString&pImapMessage)
 {
-  return analyzeImapResponse(utf8String(pBuffer.DataChar),pSequenceNum,pSequence,pImapCode,pImapMessage);
+  return analyzeImapResponse(utf8VaryingString(pBuffer.Data),pSequenceNum,pSequence,pImapCode,pImapMessage);
 }*/
 /**
  * @brief analyzeImapResponse
@@ -93,15 +93,16 @@ analyzeImapResponse(const ZDataBuffer &pBuffer,int &pSequenceNum,utfcodeString& 
 */
 
 void
-getImapKeyAndMsg(const char* pBuffer,utfcodeString& pImapCode,utfmessageString&pImapMessage)
+getImapKeyAndMsg(const char* pBuffer,utf8VaryingString& pImapCode,utf8VaryingString& pImapMessage)
 {
   /* get keyword */
-  char* wPtr=(char*)pBuffer;
-  char* wPtr1=::strchr(wPtr,' ');
+  utf8_t* wPtr=(utf8_t*)pBuffer;
+  utf8_t* wPtr1=utfStrchr<utf8_t>(wPtr,' ');
   if (wPtr1)
   {
     size_t wLK= (size_t)(wPtr1-wPtr);
-    strncpy((char*)pImapCode.content,wPtr,wLK);
+    pImapCode.strnset(wPtr,wLK);
+//    strncpy((char*)pImapCode.content,wPtr,wLK);
     /* get response message */
     wPtr1++;
     pImapMessage = wPtr1;
@@ -113,46 +114,49 @@ getImapKeyAndMsg(const char* pBuffer,utfcodeString& pImapCode,utfmessageString&p
 }
 
 void
-getKeyWord(const char*pBuffer,utfcodeString& pKeyword,const char*pPtrNext)
+getKeyWord(const char*pBuffer,utf8VaryingString& pKeyword,const char*pPtrNext)
 {
-  pKeyword.clear();
-  char* wPtr=(char*)pBuffer;
-  char* wPtr1=::strchr(wPtr,' ');
+//  pKeyword.clear();
+  utf8_t* wPtr=(utf8_t*)pBuffer;
+  utf8_t* wPtr1=utfStrchr<utf8_t>(wPtr,' ');
   if (wPtr1)
     {
     size_t wLK= (size_t)(wPtr1-wPtr);
-    strncpy((char*)pKeyword.content,wPtr,wLK);
+      pKeyword.strnset(wPtr,wLK);
+//    strncpy((char*)pKeyword.content,wPtr,wLK);
     wPtr1++;
     }
     else
       pKeyword = pBuffer;
-  pPtrNext = wPtr1;
+    pPtrNext = (const char*)wPtr1;
 }
 void
-getSequence(const char*pBuffer,int& pSequenceNum,utfcodeString& pSequence,const char*pPtrNext)
+getSequence(const char*pBuffer,int& pSequenceNum,utf8VaryingString& pSequence,const char*pPtrNext)
 {
-  pSequence.clear();
+//  pSequence.clear();
   pSequenceNum=-1;
 
-  char* wPtr=(char*)pBuffer;
-  char* wPtr1=::strchr(wPtr,' ');
+utf8_t* wPtr=(utf8_t*)pBuffer;
+utf8_t* wPtr1=utfStrchr<utf8_t>(wPtr,' ');
+
   if (wPtr1)
   {
     size_t wLK= (size_t)(wPtr1-wPtr);
-    strncpy((char*)pSequence.content,wPtr,wLK);
+    pSequence.strnset(wPtr,wLK);
+//    strncpy((char*)pSequence.content,wPtr,wLK);
     wPtr1++;
   }
   else
-    pSequence = pBuffer;
-  pPtrNext = wPtr1;
+      pSequence = (utf8_t*) pBuffer;
+  pPtrNext = (const char*)wPtr1;
 }
 #ifdef __COMMENT__
 /** RFC 3501  see https://tools.ietf.org/html/rfc3501#section-2.2 */
 ZStatus
-analyzeImapResponse(const utf8String &pBuffer,
-                    utf8String &pSequence,
-                    utf8String &pImapCode,
-                    utf8String &pImapMessage)
+analyzeImapResponse(const utf8VaryingString &pBuffer,
+                    utf8VaryingString &pSequence,
+                    utf8VaryingString &pImapCode,
+                    utf8VaryingString &pImapMessage)
 {
 
 char *wPtr;

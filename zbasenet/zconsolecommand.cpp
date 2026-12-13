@@ -2,10 +2,54 @@
 #define ZCONSOLECOMMAND_CPP
 
 #include <cstring>
-#include <ztoolset/zutfstrings.h>
+
 #include <zbasenet/zconsolecommand.h>
+
+namespace zbs {
+
+
+
+ZStatus searchNextGivenCmd (ZCMDBase pCMDToSearch, ZDataBuffer& pRecord, const uint8_t* &pPtrStart, ZaiErrors* pErrorLog)
+{
+    if (pPtrStart==nullptr)
+        pPtrStart = pRecord.Data ;
+    const uint8_t* wPtrEnd = pRecord.Data + pRecord.getByteSize() ;
+
+    return searchNextGivenCmd (pCMDToSearch,pPtrStart, wPtrEnd, pErrorLog);
+}
+
+ZStatus searchNextGivenCmd (ZCMDBase pCMDToSearch,const uint8_t* &pPtr, const uint8_t* pPtrEnd,ZaiErrors* pErrorLog)
+{
+    ZCMDBase wCmdReversed= reverseByteOrder_Conditional(pCMDToSearch);
+    ZCMDBase* wCMDPtr = (ZCMDBase*)pPtr;
+    bool wHole=false;
+    if (pPtr >= pPtrEnd)
+        return ZS_EOF;
+    if (*wCMDPtr==wCmdReversed)
+        return ZS_SUCCESS;
+
+    while ((*wCMDPtr!=wCmdReversed) && (pPtr < pPtrEnd))  {
+        pPtr++;
+        wHole = true;
+        wCMDPtr = (ZCMDBase*)pPtr;
+    }
+    if (*wCMDPtr==wCmdReversed)
+        return ZS_FOUND;
+    return ZS_NOTFOUND;
+}// searchNextGivenCmd
+
+
+
+
+
+
+}
+
+
+
+
 const char *
-decode_ZCMD(ZConsoleCommand_type pZTSG)
+decode_ZCMD(ZCMDBase pZTSG)
 {
     switch (pZTSG)
     {
@@ -39,22 +83,17 @@ decode_ZCMD(ZConsoleCommand_type pZTSG)
 }// decodeZCM
 
 
-int32_t encode_ZCMD(char *pString)
+ZCMDBase encode_ZCMD(const utf8VaryingString& pString)
 {
  int   State = ZCMD_Nothing;
-    if (pString==nullptr)
+    if (pString.isEmpty())
                 {
                     return State;
                 }
-    if (strlen(pString)==0)
-                {
-                    return State;
-                }
-utfdescString wBuf;
-    wBuf.clear();
-    wBuf = pString;
-    wBuf.toUpper();
-    if (wBuf=="ZCMD_NOTHING")
+
+
+    pString.toUpper();
+    if (pString=="ZCMD_NOTHING")
             {
                 return State;
             }
@@ -62,19 +101,19 @@ utfdescString wBuf;
 //============= Console signals===================================
 
 
-    if (wBuf.contains((const utf8_t*)"ZCMD_LISTCLIENTS"))
+    if (pString.contains((const utf8_t*)"ZCMD_LISTCLIENTS"))
                      State |= ZCMD_listClients;
-    if (wBuf.contains((const utf8_t*)"ZCMD_CANCELCLIENT"))
+    if (pString.contains((const utf8_t*)"ZCMD_CANCELCLIENT"))
                      State |= ZCMD_cancelClient;
-    if (wBuf.contains((const utf8_t*)"ZCMD_SETCLIENTSLEEP"))
+    if (pString.contains((const utf8_t*)"ZCMD_SETCLIENTSLEEP"))
                      State |= ZCMD_setClientSleep;
-    if (wBuf.contains((const utf8_t*)"ZCMD_SETCLIENTEXECUTE"))
+    if (pString.contains((const utf8_t*)"ZCMD_SETCLIENTEXECUTE"))
                      State |= ZCMD_setClientExecute;
-    if (wBuf.contains((const utf8_t*)"ZCMD_SENDSERVERPMS"))
+    if (pString.contains((const utf8_t*)"ZCMD_SENDSERVERPMS"))
                      State |= ZCMD_sendServerPMS;
-    if (wBuf.contains((const utf8_t*)"ZCMD_SENDALLPMS"))
+    if (pString.contains((const utf8_t*)"ZCMD_SENDALLPMS"))
                      State |= ZCMD_sendAllPMS;
-    if (wBuf.contains((const utf8_t*)"ZCMD_SENDCLIENTPMS"))
+    if (pString.contains((const utf8_t*)"ZCMD_SENDCLIENTPMS"))
                      State |= ZCMD_sendClientPMS;
     return State;
 

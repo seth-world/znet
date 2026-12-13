@@ -1,7 +1,7 @@
 #ifndef ZMAILABSTRACT_H
 #define ZMAILABSTRACT_H
 
-#include <ztoolset/zutfstrings.h>
+#include <ztoolset/utfvaryingstring.h>
 
 #include <zmail/zmailcommon.h>
 
@@ -54,7 +54,7 @@ public:
   using ZSocket::isActive;
   using ZSocket::zshutdown;
 
-  ZStatus setup(const utf8String &pHostName,
+  ZStatus setup(const utf8VaryingString &pHostName,
                 int pZSMOP,
                 int pPort ,
                 const char* pLogFile=nullptr,
@@ -63,11 +63,11 @@ public:
 
   ZStatus SSLConnect(const SSLFileFormat_type pFormat);
 
-  ZStatus smtpSSLAuthenticate(const utf8String &pUsername,
-      const utf8String &pPassword,
+  ZStatus smtpSSLAuthenticate(const utf8VaryingString &pUsername,
+      const utf8VaryingString &pPassword,
       const SSLFileFormat_type pFormat=SFF_PEM);
 
-  ZStatus SSLSend(const utf8String& pCommand);
+  ZStatus SSLSend(const utf8VaryingString& pCommand);
   ZStatus SSLSendHugeByChunks(ZDataBuffer& pContent);
   ZStatus SSLSendHuge(ZDataBuffer& pContent);
 
@@ -91,9 +91,9 @@ public:
 
   ssize_t ChunkSize=-1;
 
-  utf8String ServerResponse;
+  utf8VaryingString ServerResponse;
   size_t ServerMaxSize=65635;
-  utf8String ServerAddress;
+  utf8VaryingString ServerAddress;
   bool  ServerUtf8Capable=false;
 
 
@@ -101,9 +101,9 @@ protected:
 
   bool Authenticated = false;
 
-  utf8String Command;
+  utf8VaryingString Command;
   int SmtpCode=0;
-  utf8String SmtpMessage;
+  utf8VaryingString SmtpMessage;
 
   bool        PerformanceTrack = false;
   int         ZSMOP = 0;  // refer to ZSmtpOption

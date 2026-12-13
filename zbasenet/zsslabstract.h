@@ -1,14 +1,18 @@
 #ifndef ZSSLABSTRACT_H
 #define ZSSLABSTRACT_H
 
-#include <zconfig.h>
+#include <config/zconfig_network.h>
 
 #include <openssl/ssl.h>
 #include <openssl/err.h>
 
-#include <zbasenet/zsocket.h>
-#include <zbasenet/zsslfunctions.h>
-#include <ztoolset/uristring.h>
+#include "ztoolset/uristring.h"
+
+#include "zbasenet/zsocket.h"
+#include "zbasenet/zsslfunctions.h"
+
+
+
 
 #define _CERTFILE_DEFAULT_NAME_ "cert.pem"
 #define __PASSWORD__      "zbasesystem"
@@ -16,6 +20,9 @@
 extern bool SSLLibraries_initialized;
 
 //#include <zbasenet/zsslsocket.h>
+
+namespace zbs {
+
 
 /**
  * @brief The ZSSLAbstract class contains all data and routines for SSL support.
@@ -42,7 +49,7 @@ public:
     ZStatus printSSLServerInformation(FILE*wOutput=stdout);
     ZStatus verifyPeerCertificate(const char* pCertificatePath,const SSLFileFormat_type pFormat=SFF_PEM);
 
-    utf8String getSSLServerInformation();
+    utf8VaryingString getSSLServerInformation();
 
     ZStatus verifyCertPublicKey  (X509* pCertificate, const char *pCertFile, const char *pCertDir=nullptr);
 
@@ -56,25 +63,25 @@ public:
     /** @brief ZSocket::zread simple read of the socket in pBuffer  */
     ZStatus zread (ZDataBuffer &pBuffer,size_t pSizeToRead);
     /** @brief ZSocket::zread simple read of the socket in pBuffer  */
-    ZStatus zread (utf8String &pBuffer,size_t pSizeToRead);
+    ZStatus zread (utf8VaryingString &pBuffer,size_t pSizeToRead);
 
     /** @brief ZSocket::zbaseread reads the socket in pBuffer according ZBase protocol  */
     ZStatus zbaseread (ZDataBuffer& pBuffer);
-    ZStatus zbaseread (utf8String& pBuffer);
+    ZStatus zbaseread (utf8VaryingString& pBuffer);
     /** @brief ZSocket::zbasewrite writes pBuffer to the socket according ZBase protocol  */
     ZStatus zbasewrite (const ZDataBuffer&& pBuffer)
     {
       return zbasewrite((const ZDataBuffer&)pBuffer);
     }
     ZStatus zbasewrite (const ZDataBuffer& pBuffer);
-    ZStatus zbasewrite (const utf8String&& pBuffer)
+    ZStatus zbasewrite (const utf8VaryingString&& pBuffer)
     {
-      return zbasewrite((const utf8String&)pBuffer);
+      return zbasewrite((const utf8VaryingString&)pBuffer);
     }
-    ZStatus zbasewrite (const utf8String& pBuffer);
+    ZStatus zbasewrite (const utf8VaryingString& pBuffer);
     /** @brief ZSocket::zbasewrite Simple write of pBuffer to the socket. Returned written size is set to pSizeWritten. */
     ZStatus zwrite (const ZDataBuffer& pBuffer, ssize_t & pSizeWritten);
-    ZStatus zwrite (const utf8String& pBuffer, ssize_t & pSizeWritten);
+    ZStatus zwrite (const utf8VaryingString& pBuffer, ssize_t & pSizeWritten);
 
     ZStatus setDefaultCertificatePath (const char *pCertname,const char*pCertPath);
 
@@ -93,6 +100,10 @@ public:
 //    ZSocketPMS* SSL$$SocketPMS=nullptr;  /* pointer on pms block for associated socket : initialized in initClientHandshake */
 
 }; // class ZSSLBase
+
+
+} // namespace zbs
+
 #ifdef __COMMENT__
 // hereafter : not necessary.  Everything is managed either under ZSSLServerSocket (zlisten, zaccept) or ZSSLServerSelect objects
 class ZSSLServerBase: public ZSSLAbstract

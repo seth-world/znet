@@ -3,7 +3,7 @@
 
 /** @file zbasesocket.h  Implements ZBase protocol for socket */
 
-#include <zconfig.h>
+#include <config/zconfig_network.h>
 
 #include<stdio.h>
 #include<string.h>    //strlen
@@ -13,7 +13,7 @@
 
 #include<unistd.h>    //write
 
-#include <ztoolset/zutfstrings.h>
+#include <ztoolset/utfvaryingstring.h>
 #include <ztoolset/zarray.h>
 #include <zthread/zthread.h>
 
@@ -23,6 +23,9 @@
 #include <ztoolset/ztimer.h>
 
 #include <zbasenet/zsocket.h>
+
+#include "ztoolset/zaierrors.h"
+
 
 typedef uint32_t  NetSize_type;
 
@@ -67,19 +70,21 @@ public:
 
 
     /** @brief zread() read socket according ZBase protocol and put result within pBuffer :
+     * zbase protocol says : first transmit size of data to be read (wBufferSize) - then transmit data
      */
-    ZStatus zread(ZDataBuffer& pBuffer);
-    ZStatus zread(utf8String& pBuffer);
+    ZStatus zbaseread(ZDataBuffer& pBuffer, ZaiErrors *pErrorLog);
+    ZStatus zbaseread(utf8VaryingString& pBuffer, ZaiErrors *pErrorLog);
     /**
-     * @brief ZBaseSocket::zwrite writes a ZDataBuffer content to a socket according ZBase protocol
-     * first the size is sent  (ssize_t)
+     * @brief ZBaseSocket::zbasewrite writes a ZDataBuffer content to a socket according ZBase protocol
+     * first the size is sent  (ssize_t  int64_t)
      * then ZDataBuffer full content
      * Data is always prefixed with size of following data
+     * In case of error, ZException is set with appropriate error content.
      * @param pBuffer
      * @return  a ZStatus set to ZS_SUCCESS if OK or ZS_WRITEERROR in case of IO error or if size written does not match size to write
      */
-    ZStatus zwrite(const ZDataBuffer &pBuffer);
-    ZStatus zwrite(const utf8String &pBuffer);
+    ZStatus zbasewrite(const ZDataBuffer &pBuffer, ZaiErrors *pErrorLog=nullptr);
+    ZStatus zbasewrite(const utf8VaryingString &pBuffer, ZaiErrors *pErrorLog=nullptr);
 
 };// ZBaseSocket
 

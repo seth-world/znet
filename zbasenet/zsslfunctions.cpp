@@ -3,7 +3,7 @@
 #include <zbasenet/znetexception.h>
 #include <zbasenet/zsslfunctions.h>
 #include <openssl/x509.h>
-#include <ztoolset/zutfstrings.h>
+#include <ztoolset/utfvaryingstring.h>
 
 #ifdef __USE_SSL__
 
@@ -119,7 +119,7 @@ utf8VaryingString ZSSL_displayCertificate(X509 *pCertificate)
   {
     return ("*** No certificate mentionned ***");
   }
-  utf8String wReturn;
+  utf8VaryingString wReturn;
 
   line = X509_NAME_oneline(X509_get_subject_name(pCertificate), 0, 0);
 

@@ -3,7 +3,7 @@
 
 #include <memory.h>
 #include <ztoolset/zerror.h>
-#include <ztoolset/zutfstrings.h>
+#include <ztoolset/utfvaryingstring.h>
 #include <ztoolset/zexceptionmin.h>
 
 
@@ -24,20 +24,29 @@ class ZNetExceptionMin: ZExceptionMin
  */
 class ZNetException {
 public:
-    ZStatus         Status;
-    Severity_type   Severity;
-    long            Error;
-    char            Message[cst_messagelen];
-    char            Complement[cst_messagelen];
-    void clear(void) {memset(this,0,sizeof(ZNetException));}
+    ZNetException() {}
+    ZNetException(const ZNetException& pIn) { copyFrom(pIn);}
+    ZNetException& copyFrom(const ZNetException& pIn);
+
+    ZNetException& operator = (const ZNetException& pIn) { return copyFrom(pIn); }
+
+    void clear(void)
+    {
+        Error = 0;
+        Status = ZS_NOTHING;
+        Severity = Severity_Nothing;
+        Message.clear();
+        Complement.clear();
+    }
+
     void setMessage(ZStatus pStatus, Severity_type pSeverity, const char *pFormat,...);
-    void setFromZException (ZExceptionBase &pZException);
+    void fromZException (ZExceptionBase &pZException);
 
 
 /* static function : gets a ZException base from SSL error description if any */
 
 
-    void setZException(const char *pModule);
+    ZExceptionBase *toZException(const char *pModule);
 
 
     static void getSSLError(const char *pModule,
@@ -53,6 +62,24 @@ public:
                                  va_list arglist);
 
 //    ZNetException& operator= (ZExceptionBase &pException) {setFromZException(pException); return *this;}
+
+    /* Full URF export import facilities */
+
+    size_t         _exportURF(ZDataBuffer &pReturn) const;
+    size_t         _exportURF_Ptr(uint8_t* &pURF, uint8_t *pURFPtrEnd) const;
+    size_t          getURFSize() const ;
+
+    ZStatus         _importURF(ZDataBuffer &pURFData,const uint8_t* &pURFOffset,  ZaiErrors* pErrorLog) ;
+    ZStatus         _importURF(const uint8_t *&pURF, const uint8_t *pURFEnd, ZaiErrors* pErrorLog) ;
+
+
+    ZStatus             Status;
+    Severity_type       Severity;
+    int64_t             Error;
+    utf8VaryingString   Message;
+    utf8VaryingString   Complement;
+
+
 };
 
 

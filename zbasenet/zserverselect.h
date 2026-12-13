@@ -12,15 +12,7 @@ class ZServerSelect:public ZServerSelectAbstract<ZSocketSelect,ZServerSocket>
 {
 public:
     typedef ZServerSelectAbstract<ZSocketSelect,ZServerSocket> _Base;
-/*    ZStatus handleNewConnection();
-    void manageEndedClients ();
-    ZStatus zstartServer();
 
-    static ZStatus runCore(ZServerSelect* wServer);
-    static ZStatus runServerThread(ZArgList *pArglist);
-    ZStatus run_mainProcess(void);
-    static ZStatus runClientThread(ZArgList *pArgList);
-    ZStatus zserverClose(void) ;*/
     void zserverShutdown(void);
 
     char* getPMSreportAll(ZDataBuffer &pOutput);

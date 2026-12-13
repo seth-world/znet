@@ -4,10 +4,12 @@
 #include <zbasenet/zsslclientsocket.h>
 #include <zbasenet/znetexception.h>
 
+#include "ztoolset/zaierrors.h"
+
 ZSSLClientSocket::ZSSLClientSocket(){}
 
 ZStatus
-ZSSLClientSocket::SSLclientSetup(const utf8String &pAddress,
+ZSSLClientSocket::SSLclientSetup(const utf8VaryingString &pAddress,
                                  int pPort,
                                  int pFamily,
                                  bool pNonBlocking,
@@ -55,9 +57,9 @@ ZSSLClientSocket::SSLclientSetup(const utf8String &pAddress,
  */
 ZStatus
 ZSSLClientSocket::SSLclientConnect(const ZDataBuffer &pUsername,
-    const ZDataBuffer &pPassword,
-    const char*pPeerCertificate,
-    const SSLFileFormat_type pFormat)
+                                  const ZDataBuffer &pPassword,
+                                  const char*pPeerCertificate,
+                                  const SSLFileFormat_type pFormat)
 {
 ZStatus wSt;
 ZDataBuffer wReturn;
@@ -108,6 +110,133 @@ ssize_t wSizeWritten;
 }// SSLclientConnect
 
 ZStatus
+ZSSLClientSocket::SSLclientConnectNoAuthentication(const char*pPeerCertificate,const SSLFileFormat_type pFormat)
+{
+  ZStatus wSt;
+  ZDataBuffer wReturn;
+  ssize_t wSizeWritten;
+  if (connect(Fd, (struct sockaddr *)_Base::AddressIPV6, AddressLen) < 0) // either IPV4 or IPV6, points to the same data buffer
+  {
+    ZException.getErrno(-1,
+        _GET_FUNCTION_NAME_,
+        ZS_SOCKCONNECT,
+        Severity_Error,
+        "Error while connecting server");
+
+    wSt= ZS_SOCKCONNECT;
+    zshutdown();
+    return wSt;
+  }
+
+  //----------SSL handshaking initiation---------------------------
+
+
+  wSt= initClientHandShake((ZSocket*)this);
+  if (wSt!=ZS_SUCCESS)
+  {
+    zshutdown();
+    return wSt;
+  }
+
+  if (__ZNETVERBOSE__)
+    printSSLServerInformation();
+
+  return ZS_SUCCESS;
+
+}// SSLclientConnectNoAuthentication
+
+
+
+#ifdef __USE_LDAP__
+/**
+ * @brief ZClientSocket::clientConnect network connect over the client socket. Send credentials.
+ * @param pUsername
+ * @param pPassword
+ * @return
+ */
+ZStatus
+ZSSLClientSocket::SSLclientConnectLDAP(ZDataBuffer &pUsername, ZDataBuffer &pPassword)
+{
+ZStatus wSt;
+    if (connect(Fd, (struct sockaddr *)_Base::AddressIPV6, AddressLen) < 0) // either IPV4 or IPV6, points to the same data buffer
+            {
+            ZException.getErrno(-1,
+                           _GET_FUNCTION_NAME_,
+                           ZS_SOCKCONNECT,
+                           Severity_Error,
+                           "Error while accepting new connection");
+            wSt= ZS_SOCKCONNECT;
+            goto clientConnectLDAPError;
+            }
+    if (__ZNETVERBOSE__)
+            fprintf (stdout,"%s>> Requesting LDAP client authentication\n",_GET_FUNCTION_NAME_);
+    wSt=zwrite(pUsername);
+    if (wSt!=ZS_SUCCESS)
+            goto clientConnectLDAPError;
+    wSt=zwrite(pPassword);
+    if (wSt!=ZS_SUCCESS)
+            goto clientConnectLDAPError;
+
+    if (__ZNETVERBOSE__)
+            fprintf (stdout,"%s>> Client authentication sucessfull\n",_GET_FUNCTION_NAME_);
+    return ZS_SUCCESS;
+clientConnectLDAPError:
+    zshutdown();
+    return wSt;
+}
+
+#endif // __USE_LDAP__
+
+ZBaseSSLClientSocket::ZBaseSSLClientSocket(){}
+
+ZStatus
+ZBaseSSLClientSocket::SSLclientSetup(const utf8VaryingString &pAddress,
+    int pPort,
+    int pFamily,
+    bool pNonBlocking,
+    const long pReadTimeout,
+    const long pWriteTimeout)
+{
+  ZStatus wSt;
+  wSt=ZBaseClientSocket::clientSetup(pAddress,
+      pPort,
+      pFamily,
+      pNonBlocking,
+      pReadTimeout,
+      pWriteTimeout);
+  if (wSt!=ZS_SUCCESS)
+    return wSt;
+
+
+
+  wSt=ZSSLAbstract::createClientContext();
+  /*    if (wSt!=ZS_SUCCESS)
+                    return wSt;*/
+  return wSt;
+}// ZBaseSSLClientSocket::SSLclientSetup
+
+
+//------------_Authentication section---------------------
+
+/**
+ * @brief ZClientSocket::clientConnect network connect over the client socket using ZBase protocol
+ * Send credentials for base Authentication.
+ * Protocol :
+ *
+ * at each written block, server returns a ZNetException object content :
+ * - empty, with Status set to ZS_SUCCESS if successfull
+ * - with server ZExceptionBase content, in case of error.
+ * @param pUsername
+ * @param pPassword
+ * @param pCertificate pathname to a file containing a local copy of certificate.
+ * This certificate will be used to validate the one obtained from server.
+ * If equals nullptr (default value), then no server certificate validation is made.
+ * @param pFormat a SSLFileFormat_type describing the format of the given pCertificate (if any).
+ * Defaulted to SFF_PEM (PEM format).
+ * @return
+ */
+
+ZStatus
 ZBaseSSLClientSocket::SSLclientConnect(const ZDataBuffer &pUsername,
     const ZDataBuffer &pPassword,
     const char*pPeerCertificate,
@@ -116,7 +245,7 @@ ZBaseSSLClientSocket::SSLclientConnect(const ZDataBuffer &pUsername,
   ZStatus wSt;
   ZNetException* wNetException;
   ZDataBuffer wReturn;
-  if (connect(Fd, (struct sockaddr *)_Base::AddressIPV6, AddressLen) < 0) // either IPV4 or IPV6, points to the same data buffer
+  if (connect(Fd, (struct sockaddr *)ZBaseClientSocket::AddressIPV6, AddressLen) < 0) // either IPV4 or IPV6, points to the same data buffer
   {
     ZException.getErrno(-1,
         _GET_FUNCTION_NAME_,
@@ -185,48 +314,43 @@ ZBaseSSLClientSocket::SSLclientConnect(const ZDataBuffer &pUsername,
   }
   return wSt;
 
-}// SSLclientConnect
+}// ZBaseSSLClientSocket::SSLclientConnect
 
-
-#ifdef __USE_LDAP__
-/**
- * @brief ZClientSocket::clientConnect network connect over the client socket. Send credentials.
- * @param pUsername
- * @param pPassword
- * @return
- */
 ZStatus
-ZSSLClientSocket::SSLclientConnectLDAP(ZDataBuffer &pUsername, ZDataBuffer &pPassword)
+ZBaseSSLClientSocket::SSLclientConnectNoAuthentication(const char*pPeerCertificate,const SSLFileFormat_type pFormat)
 {
-ZStatus wSt;
-    if (connect(Fd, (struct sockaddr *)_Base::AddressIPV6, AddressLen) < 0) // either IPV4 or IPV6, points to the same data buffer
-            {
-            ZException.getErrno(-1,
-                           _GET_FUNCTION_NAME_,
-                           ZS_SOCKCONNECT,
-                           Severity_Error,
-                           "Error while accepting new connection");
-            wSt= ZS_SOCKCONNECT;
-            goto clientConnectLDAPError;
-            }
-    if (__ZNETVERBOSE__)
-            fprintf (stdout,"%s>> Requesting LDAP client authentication\n",_GET_FUNCTION_NAME_);
-    wSt=zwrite(pUsername);
-    if (wSt!=ZS_SUCCESS)
-            goto clientConnectLDAPError;
-    wSt=zwrite(pPassword);
-    if (wSt!=ZS_SUCCESS)
-            goto clientConnectLDAPError;
+  ZStatus wSt;
+  ZDataBuffer wReturn;
+  ssize_t wSizeWritten;
+  if (connect(Fd, (struct sockaddr *)ZBaseClientSocket::AddressIPV6, AddressLen) < 0) // either IPV4 or IPV6, points to the same data buffer
+  {
+    ZException.getErrno(-1,
+        _GET_FUNCTION_NAME_,
+        ZS_SOCKCONNECT,
+        Severity_Error,
+        "Error while connecting server");
 
-    if (__ZNETVERBOSE__)
-            fprintf (stdout,"%s>> Client authentication sucessfull\n",_GET_FUNCTION_NAME_);
-    return ZS_SUCCESS;
-clientConnectLDAPError:
+    wSt= ZS_SOCKCONNECT;
     zshutdown();
     return wSt;
-}
+  }
 
-#endif // __USE_LDAP__
+  //----------SSL handshaking initiation---------------------------
+
+
+  wSt= initClientHandShake((ZSocket*)this);
+  if (wSt!=ZS_SUCCESS)
+  {
+    zshutdown();
+    return wSt;
+  }
+
+  if (__ZNETVERBOSE__)
+    printSSLServerInformation();
+
+  return ZS_SUCCESS;
+
+}// ZBaseSSLClientSocket::SSLclientConnectNoAuthentication
 
 
 #endif //ZSSLCLIENTSOCKET_CPP

@@ -19,6 +19,9 @@ public:
     ZSocketSelect(ZThread *pThread,ZServerSelect* pServer) {Thread=pThread; Server=pServer;}
     ~ZSocketSelect(void) {}
 
+    /**
+     * @brief _read reads according ZBase protocol
+     */
     ZStatus _read(ZDataBuffer& pBuffer);
     ZStatus zclose(void);
 
@@ -26,7 +29,7 @@ public:
 
 //    ZServerSelect *Server=nullptr;
     void *Server=nullptr;
-    utfdescString Username;
+    utf8VaryingString Username;
 }; // ZSocketSelect
 
 
