@@ -446,19 +446,21 @@ ZaiErrors ErrorLog;
 /*
 
   List all clients      console sends <ZCMD_listClients>
-                        Server returns <ZCHD_Data><username-descString><host address-descString><Thread native handle><thread current state>
+                        Server returns <ZCMD_listClients><<ZClientDescription 1>><ZClientDescription 2>
                                             ....
-                                       <ZCHD_EndofData>
+                                       <ZCMD_EndOfData>
+                        Or             <ZNetException> if errored
 
   Send all client PMS   console sends  <ZCMD_sendAllPMS>
-                        Server returns <ZCHD_Data><ZSocketPMS>
+                        Server returns <ZCMD_sendAllPMS><client id 1><ZSocketPMS><client id 2><ZSocketPMS>
                                             ....
-                                       <ZCHD_EndofData>
+                                       <ZCMD_EndOfData>
+                        Or             <ZNetException> if errored
 
 
   Send one client PMS   console sends  <ZCMD_sendClientPMS><client rank as a long>
-                        Server returns <ZCHD_Data><ZSocketPMS> for the client of given rank
-                        Or             <ZCHD_Exception><ZNetException> if errored
+                        Server returns <ZCMD_sendClientPMS><ZThread_id><ZSocketPMS> for the client of given rank
+                        Or             <ZNetException> if errored
 
   send console server PMS       console sends <ZCMD_sendConsoleServerPMS>
                                 server returns <ZCHD_Data><ZServerPMS> for console server
@@ -471,16 +473,22 @@ ZaiErrors ErrorLog;
                         server returns <ZCHD_Data><ZServerPMS> for the managed server (not the one from console)
 
 
-  Client Sleep  Console sends  <ZCMD_setClientSleep><client rank as a long><milliseconds to sleep as long>
-                Server returns <ZCHD_Exception> <ZNetException> : saying client is requested to sleep
-
+  Client Sleep  Console sends  <ZCMD_setClientSleep><ZThread_id><milliseconds to sleep as long>
+                Server returns Nothing
+                deprecated [Server returns <ZNetException> : saying client is requested to sleep]
+                Or             <ZCHD_Exception><ZNetException> if errored
 
   exit console  console sends <ZCMD_exitConsole>
-  (disconnect)  server returns <ZCHD_Exception> <ZNetException> : saying console thread will be terminated at request
+  (disconnect)  server returns Nothing
+                deprecated [<ZNetException> : saying console thread will be terminated at request]
+                Or             <ZCHD_Exception><ZNetException> if errored
 
 
   shutdown      console sends <ZCMD_shutdown>
-                server returns <ZCHD_Exception> <ZNetException> : saying server will terminate at request
+                server returns Nothing
+                deprecated [<ZCHD_Exception> <ZNetException> : saying server will terminate at request]
+                Or             <ZCHD_Exception><ZNetException> if errored
+
 */
     ErrorLog.setContext("Console client(server side)");
     wSt=ZS_SUCCESS;
