@@ -22,15 +22,16 @@ ZStatus searchNextGivenCmd (ZCMDBase pCMDToSearch,const uint8_t* &pPtr, const ui
 {
     ZCMDBase wCmdReversed= reverseByteOrder_Conditional(pCMDToSearch);
     ZCMDBase* wCMDPtr = (ZCMDBase*)pPtr;
-    bool wHole=false;
-    if (pPtr >= pPtrEnd)
+
+    if (pPtr >= pPtrEnd) {
         return ZS_EOF;
-    if (*wCMDPtr==wCmdReversed)
+    }
+    if (*wCMDPtr==wCmdReversed) {
         return ZS_SUCCESS;
+    }
 
     while ((*wCMDPtr!=wCmdReversed) && (pPtr < pPtrEnd))  {
         pPtr++;
-        wHole = true;
         wCMDPtr = (ZCMDBase*)pPtr;
     }
     if (*wCMDPtr==wCmdReversed)
@@ -43,7 +44,7 @@ ZStatus searchNextGivenCmd (ZCMDBase pCMDToSearch,const uint8_t* &pPtr, const ui
 
 
 
-}
+} // namespace zbs
 
 
 
@@ -51,8 +52,13 @@ ZStatus searchNextGivenCmd (ZCMDBase pCMDToSearch,const uint8_t* &pPtr, const ui
 const char *
 decode_ZCMD(ZCMDBase pZTSG)
 {
+    if (pZTSG > ZCMD_ApplicationBase) {
+        return "ZCMD application specific";
+    }
     switch (pZTSG)
     {
+    case ZCMD_Nothing:
+        return "ZCMD_Nothing";
 
     case ZCMD_listClients:
         return "ZCMD_listClients";
@@ -60,22 +66,69 @@ decode_ZCMD(ZCMDBase pZTSG)
         return "ZCMD_cancelClient";
     case ZCMD_setClientSleep:
         return "ZCMD_setClientSleep";
-    case ZCMD_setClientExecute:
+    case ZCMD_setClientExecute:   // not implemented
         return "ZCMD_setClientExecute";
+
     case ZCMD_sendServerPMS:
         return "ZCMD_sendServerPMS";
     case ZCMD_sendAllPMS:
         return "ZCMD_sendAllPMS";
     case ZCMD_sendClientPMS:
         return "ZCMD_sendClientPMS";
+    case ZCMD_EnablePMS:
+        return "ZCMD_EnablePMS";
+    case ZCMD_DisablePMS:
+        return "ZCMD_sendClientPMS";
+/*
     case ZCMD_sendConsoleClientPMS:
         return "ZCMD_sendConsoleClientPMS";
     case ZCMD_sendConsoleServerPMS:
         return "ZCMD_sendConsoleServerPMS";
-    case ZCMD_exitConsole:
-        return "ZCMD_exitConsole";
+*/
     case ZCMD_shutdown:
         return "ZCMD_shutdown";
+    case ZCMD_ConsoleShutdown:
+        return "ZCMD_exitConsole";
+    case ZCMD_ConsoleExit:
+        return "ZCMD_ConsoleExit";
+
+
+    case ZCMD_LoadParameters:
+        return "ZCMD_LoadParameters";
+    case ZCMD_SaveParameters:
+        return "ZCMD_SaveParameters";
+    case ZCMD_LoadAuthorizations:
+        return "ZCMD_LoadAuthorizations";
+    case ZCMD_SaveAuthorizations:
+        return "ZCMD_SaveAuthorizations";
+
+
+
+    case ZCMD_AddUser:
+        return "ZCMD_AddUser";
+    case ZCMD_RemoveUser:
+        return "ZCMD_RemoveUser";
+    case ZCMD_ListUser:
+        return "ZCMD_ListUser";
+    case ZCMD_ListAllUsers:
+        return "ZCMD_ListAllUsers";
+
+    case ZCMD_ChangeUserPassword:
+        return "ZCMD_ChangeUserPassword";
+
+    case ZCMD_AddOrChangeUATTR:
+        return "ZCMD_AddOrChangeUATTR";
+    case ZCMD_RemoveUATTR:
+        return "ZCMD_RemoveUATTR";
+
+    case ZCMD_ChangeUserPrivilege:
+        return "ZCMD_ChangeUserPrivilege";
+
+    case ZCMD_EndOfData:
+        return "ZCMD_EndOfData";
+
+    case ZCMD_ApplicationBase:
+        return "ZCMD_ApplicationBase";
 
     default:
         return "Unknown console command";

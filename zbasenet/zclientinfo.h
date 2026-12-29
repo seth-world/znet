@@ -213,7 +213,6 @@ public:
             delete ZArray<ZClientInfo<_ClientSocketType>*>::popR();
         ZArray<ZClientInfo<_ClientSocketType>*>::manualUnlock();
     }
-
     bool hasThread(int pIdx)
     {
         if (pIdx > ZArray<ZClientInfo<_ClientSocketType>*>::size()) {
@@ -241,7 +240,7 @@ public:
         ZArray<ZClientInfo<_ClientSocketType>*>::manualUnlock();
     }
 
-    ZClientInfo<_ClientSocketType>* getByThread(const ZThread_Id& pId)
+    ZClientInfo<_ClientSocketType>* getByThreadConst(const ZThread_Id& pId)
     {
         for (int wi=0; wi < ZArray<ZClientInfo<_ClientSocketType>*>::size() ; wi++) {
             if (ZArray<ZClientInfo<_ClientSocketType>*>::Tab(wi)->hasThreadId(pId))
@@ -249,7 +248,14 @@ public:
         }
         return nullptr;
     }
-
+    ZClientInfo<_ClientSocketType>* getByThread(ZThread_Id& pId)
+    {
+        for (int wi=0; wi < ZArray<ZClientInfo<_ClientSocketType>*>::size() ; wi++) {
+            if (ZArray<ZClientInfo<_ClientSocketType>*>::Tab(wi)->hasThreadId(pId))
+                return ZArray<ZClientInfo<_ClientSocketType>*>::Tab(wi);
+        }
+        return nullptr;
+    }
     ZClientInfo<_ClientSocketType>* getBySocketFd(SOCKET_DESCRIPTOR_TYPE pFd)
     {
         for (int wi=0; wi < ZArray<ZClientInfo<_ClientSocketType>*>::size() ; wi++) {

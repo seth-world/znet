@@ -17,6 +17,9 @@
 
 #include "zserverepollabstract.h"
 
+#include "zauthorizations.h"
+
+
 /*
 
 Server side
@@ -108,8 +111,7 @@ public:
 //    static ZStatus handleNewConnection(ZServerEpollAbstract *wServer, ZBaseSocket *pSocket);
     ZStatus handleNewConnection( ZBaseSocket *pSocket);
 
-
-
+    ZUserArray _UserArray;
 
 #ifdef __SEE_ABSTRACT__
     ZStatus serverSetup(int                 pPort,

@@ -139,6 +139,19 @@ ZNetException::toZException(const char* Module)
  return wExceptionBase;
 }
 
+ZExceptionBase
+ZNetException::toZExceptionBase(const char* Module)
+{
+    ZExceptionBase wExceptionBase ;
+
+    wExceptionBase.Module = Module;
+    wExceptionBase.Error =Error;
+    wExceptionBase.Status =Status;
+    wExceptionBase.Severity =Severity;
+    wExceptionBase.Message =Message;
+    wExceptionBase.Complement = Complement;
+    return wExceptionBase;
+}
 size_t ZNetException::_exportURF(ZDataBuffer& pReturn) const
 {
     size_t wSize = getURFSize();
@@ -182,7 +195,8 @@ ZNetException::_importURF(ZDataBuffer &pURFData, const uint8_t *&pURFOffset,  Za
     if (pURFOffset==nullptr)
         pURFOffset = pURFData.Data;
     const uint8_t* pURFEnd = pURFOffset + pURFData.Size;
-    return _importURF(pURFOffset,pURFEnd,pErrorLog);
+
+    return  _importURF(pURFOffset,pURFEnd,pErrorLog);
 }
 
 ZStatus

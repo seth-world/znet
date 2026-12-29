@@ -24,7 +24,7 @@ ZDaemon f
 #include <stddef.h>
 //#include <zio/zdir.h>
 
-#include "zconfig.h"
+#include "config/zconfig_network.h"
 #include "ztoolset/zarray.h"
 #include <ztoolset/zerror.h>
 //#include <zindexedfile/zmasterfile.h>
@@ -82,19 +82,20 @@ using namespace zbs;
  */
 
 
- ZStatus serverUserFunction(ZSocketSelect *pSocket)
+ ZStatus serverUserFunction(ZBaseSocket *pSocket)
  {
     while (true) {}
 
      return ZS_SUCCESS;
  }
-
+/*
  ZStatus SSLserverUserFunction(ZSSLSocketSelect *pSocket)
  {
     while (true) {}
 
      return ZS_SUCCESS;
  }
+*/
 /*
  ZStatus SSLserverFunction(ZSSLSocketSelect *pSocket)
  {
@@ -123,14 +124,14 @@ using namespace zbs;
  ZStatus ClientCancelHandler(zbs::ZArgList* pArgument)
  {
 ZStatus wSt;
-     ZSocket *pSocket = static_cast<ZSocket*>(pArgument->last());
+     ZBaseSocket *pSocket = static_cast<ZBaseSocket*>(pArgument->last());
      ZDataBuffer wMes;
      wMes = "Cancelling";// must send a status here
      fprintf(stdout,"%s>> entering in ClientCancelHandler\n",_GET_FUNCTION_NAME_);
 
-     wSt=pSocket->zwrite (wMes);
+     wSt=pSocket->zbasewrite (wMes);
      fprintf(stdout,"%s>> closing client ZSocket\n",_GET_FUNCTION_NAME_);
-     pSocket->zclose();
+     pSocket->zshutdown();
 
      return wSt;
  }
@@ -139,7 +140,7 @@ ZStatus wSt;
 
 int main(int argc, char *argv[])
 {
-_MODULEINIT_ ;
+//_MODULEINIT_ ;
 
 
 

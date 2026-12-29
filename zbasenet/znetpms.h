@@ -57,7 +57,13 @@ public:
     ZTime ProcessingTime;           //!< time spent in processing time (elapsed)
     ZTime Start;                    //!< time started
 
-    void reset() {memset(this,0,sizeof(ZServerPMS));}
+    void reset()
+    {
+        AcceptClients=0;
+        WaitTime.clear();
+        ProcessingTime.clear();
+        Start.clear();
+    }
 
     ZTimer  TimerIdle;
     ZTimer  TimerProcessing;

@@ -681,7 +681,7 @@ ZUserAttribute::toXml(int pLevel,bool pComment)
     int wLevel = pLevel+1;
     wReturn += fmtXMLnode("attribute",pLevel);
 
-    wReturn += fmtXMLuint32("uatt",_UATT,wLevel);
+    wReturn += fmtXMLuint32("uattr",_UATTR,wLevel);
     if (pComment)
         fmtXMLaddInlineComment(wReturn," uint32_t user attribute type (see enum UserAttribute_type ).");
 
@@ -738,7 +738,26 @@ ZUser* ZUserArray::getUser(const checkSum &pUserHash)
         }
     }
     return nullptr;
-} // sessionLogin
+} // getUser
+
+
+ZStatus ZUserArray::removeByUser(const checkSum& pUserHash)
+{
+    int wi=0;
+    for (;  ( wi < size() ); wi++ ) {
+        if ( Tab(wi)->hasUser(pUserHash)  ) {
+            lock();
+            delete Tab(wi);
+            remove(wi);
+            unlock();
+            return ZS_SUCCESS;
+        }
+    }
+    return ZS_NOTFOUND;
+}
+
+
+
 
 ZStatus ZUserArray::sessionLogin(ZUser* &pOutUser, utf8VaryingString& pB64UName,utf8VaryingString& pB64Pass, ZaiErrors* pErrorLog)
 {
@@ -799,9 +818,71 @@ ZStatus loadUserBase(ZUserArray& pOutUserArray,uriString& pUriBase, ZaiErrors* p
 }
 
 
+const char*
+decode_UserPrivilege(UserPrivilegeBase pPriv)
+{
+    switch (pPriv)
+    {
+    case UPRIV_SingleUser:
+        return "UPRIV_SingleUser";
+    case UPRIV_SuperUser:
+        return "UPRIV_SuperUser";
+    case UPRIV_Administrator:
+        return "UPRIV_Administrator";
+    case UPRIV_End:
+        return "UPRIV_End";
+    default:
+        return "Unknown user privilege";
+    }
+
+}
 
 
 
+
+const char*
+decode_UATTR(UserAttributeBase pUATTR)
+{
+    switch (pUATTR)
+    {
+    case UATTR_Nothing:
+        return "UATTR_Nothing";
+    case UATTR_Title:
+        return "UATTR_Title";
+    case UATTR_FirstName:
+        return "UATTR_FirstName";
+    case UATTR_MiddleName:
+        return "UATTR_MiddleName";
+    case UATTR_LastName:
+        return "UATTR_LastName";
+    case UATTR_Email:
+        return "UATTR_Email";
+    case UATTR_Phone:
+        return "UATTR_Phone";
+    case UATTR_MobilePhone:
+        return "UATTR_MobilePhone";
+    case UATTR_Address1:
+        return "UATTR_Address1";
+    case UATTR_Address2:
+        return "UATTR_Address2";
+    case UATTR_ZipCode:
+        return "UATTR_ZipCode";
+
+    case UATTR_City:
+        return "UATTR_City";
+    case UATTR_State:
+        return "UATTR_State";
+    case UATTR_Country:
+        return "UATTR_Country";
+
+    default:
+        return "unknown user attribute";
+    }
+}
+
+
+
+/*
 
 utf8VaryingString decode_UATTR(uint32_t pUATTR)
 {
@@ -839,6 +920,6 @@ utf8VaryingString decode_UATTR(uint32_t pUATTR)
     }
 }
 
-
+*/
 
 } // namespace zbs

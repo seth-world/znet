@@ -6,7 +6,7 @@ ZAuthId::ZAuthId() { memset(&_UserId,0,SHA256_DIGEST_LENGTH); }
 
 ZAuthId&
 ZAuthId::_copyFrom(const ZAuthId& pIn) {
-    memmove(&_UserId,&pIn._UserId,SHA256_DIGEST_LENGTH);
+    _UserId = pIn._UserId;
     _Auth_type = pIn._Auth_type;
     _Resource = pIn._Resource;
     _Number = pIn._Number;

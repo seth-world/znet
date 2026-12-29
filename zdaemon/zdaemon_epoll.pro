@@ -50,7 +50,9 @@ LIBS += -ldl -static-libstdc++ -lzbase -lznet
 
 
 
-INCLUDEPATH += /usr/include/x86_64-linux-gnu
+#INCLUDEPATH += /usr/include/x86_64-linux-gnu
+INCLUDEPATH += /usr/include
+INCLUDEPATH +=  /usr/include/libxml2
 INCLUDEPATH +=  $$(HOME)/$$TOOLSET_ROOT/include   \
                 $$(HOME)/$$TOOLSET_CONTENT        \
                 $$(HOME)/$$TOOLSET_INCLUDE/zbase  \
@@ -73,8 +75,10 @@ HEADERS += \
     ../zbasenet/authid.h \
     ../zbasenet/zauthorizations.h \
     ../zbasenet/zclientinfo.h \
+    ../zbasenet/zcmdapplication.h \
     ../zbasenet/zconsoleclient.h \
     ../zbasenet/zmainserver.h \
+    ../zbasenet/znetparameters.h \
     ../zbasenet/ztypenet.h \
     zserverpoll.h      \
     zconfig.h
@@ -85,8 +89,11 @@ SOURCES +=  main.cpp \
     ../zbasenet/authid.cpp \
     ../zbasenet/zauthorizations.cpp \
     ../zbasenet/zclientinfo.cpp \
+    ../zbasenet/zcmdapplication.cpp \
     ../zbasenet/zconsoleclient.cpp \
-    ../zbasenet/zmainserver.cpp
+    ../zbasenet/zmainserver.cpp \
+    ../zbasenet/znetparameters.cpp \
+    ../zbasenet/zserverepollabstract.cpp
 
 
 
@@ -97,7 +104,7 @@ HEADERS_OLD += \
     $$(HOME)/$$TOOLSET_NET/zrpc/zrpc.h                 \
     $$(HOME)/$$TOOLSET_NET/zsocket.h          \
     $$(HOME)/$$TOOLSET_NET/znetcommon.h                \
-
+\
     $$(HOME)/$$TOOLSET_NET/zsslfunctions.h    \
     $$(HOME)/$$TOOLSET_NET/zsslserversocket.h \
     $$(HOME)/$$TOOLSET_NET/zsslclientsocket.h \

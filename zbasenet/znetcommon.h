@@ -113,5 +113,23 @@ struct ZProtocol
 
 };
 
+
+#ifndef __AUTH_METHOD__
+#define __AUTH_METHOD__
+typedef uint8_t     ZAUTBase;
+enum ZAuthMethod_type : ZAUTBase
+{
+    ZAUT_Nothing    =   0x00,        //!< Not allowed
+    ZAUT_BaseSystem =   0x01,        //!< {username, password} checked locally with system user base (linux)
+    ZAUT_LDAP       =   0x02,        //!< {username, password} checked using LDAP : Username is expressed as "uid=<username> , cn=[<domain name1>,cn=<domain name ext1>....,cn=<domain ext>"
+    ZAUT_Builtin    =   0x04,        //!< Authentication system provided with this package : it includes user information management, object access, user privileges.
+    ZAUT_Specific   =   0x08,        //!< a non-standard application specific routine is used
+
+    ZAUT_Console    =   0x10,        //!< mask for console login authentication in addition ot primary ZAUT option
+
+    ZAUT_Noauthentication = 0x0F //!< No authentication is done - Access is free. Not implemented nor tested.
+};
+#endif // __AUTH_METHOD__
+
 #endif // ZNETCOMMON_H
 

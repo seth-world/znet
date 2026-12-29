@@ -29,6 +29,9 @@ enum UserPrivilege_type :   UserPrivilegeBase
     UPRIV_Administrator = 0x00000002,
     UPRIV_End           = 0x00000010        /* appliction privileges definition may start at UPRIV_End */
 };
+
+
+
 typedef uint32_t            UserAttributeBase;
 enum UserAttribute_type :   UserAttributeBase
 {
@@ -49,7 +52,7 @@ enum UserAttribute_type :   UserAttributeBase
 };
 
 
-utf8VaryingString decode_UATTR(uint32_t pUATTR);
+//utf8VaryingString decode_UATTR(uint32_t pUATTR);
 
 class ZUserAuthorization
 {
@@ -117,18 +120,18 @@ public:
 
     ZUserAttribute(const ZUserAttribute& pIn) { copyFrom(pIn); }
 
-    ZUserAttribute(const checkSum& pUserHash,uint32_t pUATT,utf8VaryingString& pContent)
+    ZUserAttribute(const checkSum& pUserHash,uint32_t pUATTR,utf8VaryingString& pContent)
     {
 //        setUser(pUserHash);
         _UserHash = pUserHash;
-        _UATT=pUATT;
+        _UATTR=pUATTR;
         _Content = pContent;
     }
 
     ZUserAttribute& copyFrom (const ZUserAttribute& pIn)
     {
         _UserHash = pIn._UserHash;
-        _UATT = pIn._UATT;
+        _UATTR = pIn._UATTR;
         _Content = pIn._Content;
         return *this;
     }
@@ -142,7 +145,7 @@ public:
 
 
     checkSum            _UserHash;
-    UserAttributeBase   _UATT=0;    /* user attribute type */
+    UserAttributeBase   _UATTR=0;   /* user attribute type */
     utf8VaryingString   _Content;   /* attribute content */
 };
 
@@ -159,7 +162,6 @@ public:
 
     utf8VaryingString toXml(int pLevel,bool pComment);
 };
-
 
 
 class ZUser
@@ -239,7 +241,7 @@ public:
     checkSum            _PasswordHash;
     utf8VaryingString   _UserName;
     utf8VaryingString   _Password;
-    uint32_t            _UserPrivileges=0;
+    UserPrivilegeBase   _UserPrivileges=0;
     ZDateFull           _creationDate;
     ZDateFull           _modificationDate;
 };
@@ -262,7 +264,9 @@ public:
         push (new ZUser( pUsername,pPassword,pUserHash, pPasswordHash));
     }
 
-    ZUser* getUser(const checkSum& pUserHash);
+    ZUser *getUser(const checkSum& pUserHash);
+
+    ZStatus removeByUser(const checkSum& pUserHash);
 
 
     /**
@@ -336,6 +340,12 @@ utfVaryingString<_Utf> UtfHashtoHexa(const uint8_t *pHash, size_t pSize=SHA256_D
     return(wH);
 } // UtfHashtoHexa
 #endif // __COMMENT__
+
+
+const char* decode_UserPrivilege(UserPrivilegeBase pPriv) ;
+
+const char* decode_UATTR(UserAttributeBase pUATTR);
+
 
 } // namespace zbs
 

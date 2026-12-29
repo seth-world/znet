@@ -48,6 +48,8 @@ public:
 
     ZExceptionBase *toZException(const char *pModule);
 
+    ZExceptionBase toZExceptionBase(const char *pModule);
+
 
     static void getSSLError(const char *pModule,
                                const ZStatus pStatus,

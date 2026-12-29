@@ -39,7 +39,7 @@ public:
         ZRunThread pRunThreadFunction,                              /* excecuted inside client loop */
         clientCancelCallback pClientCancelRoutine,
         const int pMaxConnections=SOMAXCONN,
-        const int pEpollTimeout=__SERVERSELECTTIMEOUT_MILLISECONDS__,,
+        const int pEpollTimeout=__SERVERSELECTTIMEOUT_MILLISECONDS__,
         const bool pNonBlocking=false,
         const int pReadTimeout= __SERVERREADTIMEOUT_MILLISECONDS__,
         const int pWriteTimeout= __SERVERWRITETIMEOUT_MILLISECONDS__);
@@ -59,7 +59,7 @@ ZMainServer::serverSetup(
     ZRunThread pRunThreadFunction,                              /* excecuted inside client loop */
     clientCancelCallback pClientCancelRoutine,
     const int pMaxConnections=SOMAXCONN,
-    const int pEpollTimeout=__SERVERSELECTTIMEOUT_MILLISECONDS__,,
+    const int pEpollTimeout=__SERVERSELECTTIMEOUT_MILLISECONDS__,
     const bool pNonBlocking=false,
     const int pReadTimeout= __SERVERREADTIMEOUT_MILLISECONDS__,
     const int pWriteTimeout= __SERVERWRITETIMEOUT_MILLISECONDS__)

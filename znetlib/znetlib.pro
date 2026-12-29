@@ -160,6 +160,7 @@ INCLUDEPATH += \
 # if using libxml2
 INCLUDEPATH +=  /usr/include/libxml2
                 $$(TOOLSET_ROOT)
+                $$(HOME)/$$(TOOLSET_ROOT)/zcontent
 
 # if using libxml++ (version 2.6)  : uncomment
 #-----------------------------------
@@ -171,13 +172,17 @@ INCLUDEPATH +=  /usr/include/libxml2
 
 HEADERS += $$(HOME)/$$(TOOLSET_ROOT)/zconfig_general.h \
     ../../config/zconfig_network.h  \
+    ../../config/zgeneralparameters.h \
+    ../../config/znetparameters.h \
     ../zbasenet/authid.h \
     ../zbasenet/zauthorizations.h \
     ../zbasenet/zclientinfo.h \
+    ../zbasenet/zcmdapplication.h \
     ../zbasenet/zconsoleclient.h \
     ../zbasenet/zconsolecommand.h   \
     ../zbasenet/zconsoleepoll.h     \
     ../zbasenet/zhost.h             \
+#    ../zbasenet/znetparameters.h \
     ../zbasenet/znetserver.h        \
     ../zbasenet/zpresence.h         \
     ../zbasenet/ztypenet.h \
@@ -203,15 +208,20 @@ HEADERS += $$(HOME)/$$(TOOLSET_ROOT)/zconfig_general.h \
 
 
 SOURCES +=    ../zrpc/zrpc.cpp          \
+    ../../config/zgeneralparameters.cpp \
+    ../../config/znetparameters.cpp \
     ../zbasenet/authid.cpp \
     ../zbasenet/zauthorizations.cpp \
     ../zbasenet/zclientinfo.cpp \
+    ../zbasenet/zcmdapplication.cpp \
     ../zbasenet/zconsoleclient.cpp \
     ../zbasenet/zconsolecommand.cpp     \
     ../zbasenet/zconsoleepoll.cpp       \
     ../zbasenet/zhost.cpp               \
+#    ../zbasenet/znetparameters.cpp \
     ../zbasenet/znetserver.cpp          \
     ../zbasenet/zpresence.cpp           \
+    ../zbasenet/zserverepollabstract.cpp \
     ../zbasenet/zsocket.cpp             \
     ../zbasenet/znetcommon.cpp          \
     ../zbasenet/zclientsocket.cpp       \

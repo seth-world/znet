@@ -15,6 +15,9 @@
 #include "config/zconfig_network.h"
 #include "zbasenet/znetcommon.h"
 
+//#include "znetdefinitions.h"
+
+
 #include "ztoolset/zexceptionmin.h"
 #include "ztoolset/zaierrors.h"
 
@@ -24,9 +27,10 @@
 
 #include "zbasenet/zclientsocket.h"
 
+
 #include <stdint.h>
 
-#include "zbasenet/zsslclientsocket.h"
+//#include "zbasenet/zsslclientsocket.h"
 
 #include "zbasenet/zauthorizations.h"
 #include "zbasenet/authid.h"
@@ -42,7 +46,8 @@
 void  URFexportUint8Blockptr(uint8_t *&pOutPtr, const uint8_t *pInValue, size_t pSize);
 void  URFimportUint8Blockptr(uint8_t* pOutPtr, const uint8_t*& pInValue, size_t pSize);
 
-
+/* migrated to znetcommon.h
+ *
 typedef uint8_t     ZAUTBase;
 enum ZAuthMethod_type : ZAUTBase
 {
@@ -56,7 +61,7 @@ enum ZAuthMethod_type : ZAUTBase
 
     ZAUT_Noauthentication = 0x0F //!< No authentication is done - Access is free. Not implemented nor tested.
 };
-
+*/
 
 
 
@@ -75,10 +80,10 @@ typedef ZStatus (*ZAuthenticate_Functor) (ZBaseSocket*,ZNetException&,ZArgList*,
 typedef ZStatus (*ZApplicationClient_Functor)(ZBaseSocket*,ZArgList* );
 
 /** @brief ZSSLAuthenticate_Functor @see ZAuthenticate_Functor */
-typedef ZStatus (*ZSSLAuthenticate_Functor) (ZSSLClientSocket*,utf8VaryingString*,ZArgList* );
+//typedef ZStatus (*ZSSLAuthenticate_Functor) (ZSSLClientSocket*,utf8VaryingString*,ZArgList* );
 
 /** @brief ZSSLApplicationClient_Functor For a SSL server, this static function holds net exchanges on server side due to specific application matters. */
-typedef ZStatus (*ZSSLApplicationClient_Functor)(ZSSLClientSocket*,ZArgList* );
+//typedef ZStatus (*ZSSLApplicationClient_Functor)(ZSSLClientSocket*,ZArgList* );
 
 typedef ZStatus (*ZRunThread) (ZArgList*);
 
